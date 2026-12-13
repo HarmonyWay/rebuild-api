@@ -1,0 +1,14 @@
+/bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+vendor/
+.env
+.env.local
+.DS_Store
+.idea/
+.vscode/
