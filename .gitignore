@@ -12,3 +12,8 @@ vendor/
 .DS_Store
 .idea/
 .vscode/
+# Frontend
+node_modules/
+dist/
+rebuild-web/.env*
+!rebuild-web/.env.example
