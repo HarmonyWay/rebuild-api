@@ -1,0 +1,24 @@
+# Local dev infrastructure: PostgreSQL.
+# TODO: S3-compatible storage — official MinIO images are no longer published;
+# pick a replacement (e.g. SeaweedFS) before the media/catalog task.
+# Usage: cp .env.example .env && docker compose up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rebuild}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rebuild}
+      POSTGRES_DB: ${POSTGRES_DB:-rebuild}
+    ports:
+      - "${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
