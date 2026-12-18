@@ -58,7 +58,10 @@ func loadFromEnv() (Config, error) {
 	if cfg.LLM.MaxRetries < 0 {
 		return Config{}, fmt.Errorf("config: LLM_MAX_RETRIES must be >= 0")
 	}
-	if cfg.LLM.MaxOutputTokens, err = getInt("LLM_MAX_OUTPUT_TOKENS", 4000); err != nil {
+	// Russian text is token-expensive (~1 token per 2-3 Cyrillic chars), and the
+	// validator allows up to 6000 chars per details section: 4000 tokens truncates
+	// long plans, so the default budget is 8000.
+	if cfg.LLM.MaxOutputTokens, err = getInt("LLM_MAX_OUTPUT_TOKENS", 8000); err != nil {
 		return Config{}, err
 	}
 	if cfg.LLM.MaxOutputTokens <= 0 {

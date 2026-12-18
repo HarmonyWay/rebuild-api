@@ -27,7 +27,7 @@ func TestKimiLive(t *testing.T) {
 	}
 
 	client := NewOpenAICompatClient(baseURL, apiKey, model, 90*time.Second)
-	gen := NewPlanGenerator(client, nil, model, 0.4, 4000, 1)
+	gen := NewPlanGenerator(client, nil, model, 0.4, 8000, 1)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

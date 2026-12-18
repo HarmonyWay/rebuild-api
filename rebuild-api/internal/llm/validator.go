@@ -30,9 +30,10 @@ var forbiddenPatterns = []*regexp.Regexp{
 }
 
 // ParseAndValidatePlan decodes the model's JSON output and enforces structure,
-// habit-key, image-ID, length, and safety rules. Unknown image IDs are dropped;
-// everything else invalid returns a ValidationError.
-func ParseAndValidatePlan(content string, allowedHabitKeys, allowedImageIDs []string) (plans.PlanContent, error) {
+// habit-key, ingredient-safety, image-ID, length, and content-safety rules from
+// the blueprint. Unknown image IDs are dropped; everything else invalid returns
+// a ValidationError.
+func ParseAndValidatePlan(content string, blueprint plans.Blueprint, allowedImageIDs []string) (plans.PlanContent, error) {
 	var out plans.PlanContent
 
 	dec := json.NewDecoder(strings.NewReader(normalizeJSONContent(content)))
@@ -77,8 +78,8 @@ func ParseAndValidatePlan(content string, allowedHabitKeys, allowedImageIDs []st
 	if n := len(out.Habits); n < minHabits || n > maxHabits {
 		reasons = append(reasons, fmt.Sprintf("habits count is %d, expected between %d and %d", n, minHabits, maxHabits))
 	}
-	allowedKeys := make(map[string]bool, len(allowedHabitKeys))
-	for _, k := range allowedHabitKeys {
+	allowedKeys := make(map[string]bool, len(blueprint.HabitKeys))
+	for _, k := range blueprint.HabitKeys {
 		allowedKeys[k] = true
 	}
 	seen := make(map[string]bool, len(out.Habits))
@@ -108,6 +109,10 @@ func ParseAndValidatePlan(content string, allowedHabitKeys, allowedImageIDs []st
 		texts[label+".description"] = h.Description
 	}
 
+	for _, reason := range blockedIngredientReasons(out.Skincare, blueprint.Skincare.BlockedActives) {
+		reasons = append(reasons, reason)
+	}
+
 	for field, text := range texts {
 		for _, pattern := range forbiddenPatterns {
 			if pattern.MatchString(text) {
@@ -125,6 +130,24 @@ func ParseAndValidatePlan(content string, allowedHabitKeys, allowedImageIDs []st
 		return out, &ValidationError{Reasons: reasons}
 	}
 	return out, nil
+}
+
+func blockedIngredientReasons(sec plans.Section, blocked []string) []string {
+	if len(blocked) == 0 {
+		return nil
+	}
+	text := strings.ToLower(sec.Teaser + "\n" + sec.Details)
+	var reasons []string
+	for _, b := range blocked {
+		b = strings.ToLower(strings.TrimSpace(b))
+		if b == "" {
+			continue
+		}
+		if strings.Contains(text, b) {
+			reasons = append(reasons, fmt.Sprintf("skincare mentions blocked active ingredient %q", b))
+		}
+	}
+	return reasons
 }
 
 func filterAllowedIDs(ids, allowed []string) []string {

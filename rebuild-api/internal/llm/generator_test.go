@@ -1,8 +1,10 @@
 package llm
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -189,5 +191,42 @@ func TestBackoffHonorsRetryAfter(t *testing.T) {
 	}
 	if plain >= rateLimited {
 		t.Errorf("plain backoff %s should be smaller than rate-limit backoff %s", plain, rateLimited)
+	}
+}
+
+func TestGeneratePlanEmptyChoicesNoPanic(t *testing.T) {
+	fake := &fakeChatClient{next: func(int) (ChatResponse, error) {
+		return ChatResponse{}, nil
+	}}
+	gen := newTestGenerator(fake)
+
+	_, err := gen.GeneratePlan(context.Background(), testGenerateInput())
+	if err == nil {
+		t.Fatal("expected error for empty choices")
+	}
+	if !strings.Contains(err.Error(), "no message content") {
+		t.Errorf("unexpected error: %v", err)
+	}
+	if fake.calls != 2 {
+		t.Errorf("empty choices must be retried, got %d calls", fake.calls)
+	}
+}
+
+func TestGeneratePlanLogsValidationReasons(t *testing.T) {
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&buf, nil))
+
+	fake := &fakeChatClient{next: func(int) (ChatResponse, error) {
+		return okResponse("definitely not json"), nil
+	}}
+	gen := NewPlanGenerator(fake, logger, "test-model", 0.4, 4000, 0)
+	gen.sleep = func(context.Context, time.Duration) error { return nil }
+
+	_, err := gen.GeneratePlan(context.Background(), testGenerateInput())
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(buf.String(), "not valid plan JSON") {
+		t.Errorf("warn log must contain validation reasons, got: %s", buf.String())
 	}
 }

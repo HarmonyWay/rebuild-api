@@ -34,10 +34,13 @@ const validPlanJSON = `{
 }`
 
 var (
-	testHabitKeys   = []string{"skincare_am", "skincare_pm", "haircare", "wardrobe_reset"}
-	testImageIDs    = []string{"img-hair-1", "img-skin-1", "img-ward-1"}
-	testAllowedKeys = testHabitKeys
+	testHabitKeys = []string{"skincare_am", "skincare_pm", "haircare", "wardrobe_reset"}
+	testImageIDs  = []string{"img-hair-1", "img-skin-1", "img-ward-1"}
 )
+
+func testBlueprint() plans.Blueprint {
+	return plans.Blueprint{HabitKeys: testHabitKeys}
+}
 
 func mustPlanContent(t *testing.T, content string) plans.PlanContent {
 	t.Helper()
@@ -58,7 +61,7 @@ func marshalPlan(t *testing.T, pc plans.PlanContent) string {
 }
 
 func TestParseAndValidatePlanValid(t *testing.T) {
-	out, err := ParseAndValidatePlan(validPlanJSON, testHabitKeys, testImageIDs)
+	out, err := ParseAndValidatePlan(validPlanJSON, testBlueprint(), testImageIDs)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -71,14 +74,14 @@ func TestParseAndValidatePlanValid(t *testing.T) {
 }
 
 func TestParseAndValidatePlanMarkdownFences(t *testing.T) {
-	_, err := ParseAndValidatePlan("```json\n"+validPlanJSON+"\n```", testHabitKeys, testImageIDs)
+	_, err := ParseAndValidatePlan("```json\n"+validPlanJSON+"\n```", testBlueprint(), testImageIDs)
 	if err != nil {
 		t.Fatalf("fenced JSON must be accepted: %v", err)
 	}
 }
 
 func TestParseAndValidatePlanInvalidJSON(t *testing.T) {
-	_, err := ParseAndValidatePlan("this is not json", testHabitKeys, testImageIDs)
+	_, err := ParseAndValidatePlan("this is not json", testBlueprint(), testImageIDs)
 	var valErr *ValidationError
 	if !errors.As(err, &valErr) {
 		t.Fatalf("expected ValidationError, got %T: %v", err, err)
@@ -86,7 +89,7 @@ func TestParseAndValidatePlanInvalidJSON(t *testing.T) {
 }
 
 func TestParseAndValidatePlanTrailingData(t *testing.T) {
-	_, err := ParseAndValidatePlan(validPlanJSON+"\n{\"extra\": true}", testHabitKeys, testImageIDs)
+	_, err := ParseAndValidatePlan(validPlanJSON+"\n{\"extra\": true}", testBlueprint(), testImageIDs)
 	if err == nil || !strings.Contains(err.Error(), "trailing data") {
 		t.Fatalf("expected trailing data error, got: %v", err)
 	}
@@ -95,7 +98,7 @@ func TestParseAndValidatePlanTrailingData(t *testing.T) {
 func TestParseAndValidatePlanMissingTeaser(t *testing.T) {
 	pc := mustPlanContent(t, validPlanJSON)
 	pc.Skincare.Teaser = "  "
-	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testHabitKeys, testImageIDs)
+	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testBlueprint(), testImageIDs)
 	if err == nil || !strings.Contains(err.Error(), "skincare.teaser is empty") {
 		t.Fatalf("expected empty teaser error, got: %v", err)
 	}
@@ -106,7 +109,9 @@ func TestParseAndValidatePlanTooManyHabits(t *testing.T) {
 	pc.Habits = append(pc.Habits, plans.Habit{Key: "sleep", Title: "Сон", Description: "Спать 7-8 часов.", Frequency: "daily"})
 	pc.Habits = append(pc.Habits, plans.Habit{Key: "water", Title: "Вода", Description: "1.5 литра воды.", Frequency: "daily"})
 	pc.Habits = append(pc.Habits, plans.Habit{Key: "posture", Title: "Осанка", Description: "Контроль осанки.", Frequency: "daily"})
-	_, err := ParseAndValidatePlan(marshalPlan(t, pc), append(testHabitKeys, "sleep", "water", "posture"), testImageIDs)
+	bp := testBlueprint()
+	bp.HabitKeys = append(bp.HabitKeys, "sleep", "water", "posture")
+	_, err := ParseAndValidatePlan(marshalPlan(t, pc), bp, testImageIDs)
 	if err == nil || !strings.Contains(err.Error(), "habits count is 6") {
 		t.Fatalf("expected habits count error, got: %v", err)
 	}
@@ -115,7 +120,7 @@ func TestParseAndValidatePlanTooManyHabits(t *testing.T) {
 func TestParseAndValidatePlanUnknownHabitKey(t *testing.T) {
 	pc := mustPlanContent(t, validPlanJSON)
 	pc.Habits[0].Key = "unknown_key"
-	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testAllowedKeys, testImageIDs)
+	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testBlueprint(), testImageIDs)
 	if err == nil || !strings.Contains(err.Error(), "not in the blueprint habit_keys") {
 		t.Fatalf("expected unknown habit key error, got: %v", err)
 	}
@@ -124,7 +129,7 @@ func TestParseAndValidatePlanUnknownHabitKey(t *testing.T) {
 func TestParseAndValidatePlanForbiddenTerm(t *testing.T) {
 	pc := mustPlanContent(t, validPlanJSON)
 	pc.Haircut.Details = "Попробуй mewing для челюсти."
-	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testHabitKeys, testImageIDs)
+	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testBlueprint(), testImageIDs)
 	if err == nil || !strings.Contains(err.Error(), "forbidden content") {
 		t.Fatalf("expected forbidden content error, got: %v", err)
 	}
@@ -133,7 +138,7 @@ func TestParseAndValidatePlanForbiddenTerm(t *testing.T) {
 func TestParseAndValidatePlanNumericRating(t *testing.T) {
 	pc := mustPlanContent(t, validPlanJSON)
 	pc.Summary = "Твоя внешность улучшится с 4/10 до 7/10."
-	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testHabitKeys, testImageIDs)
+	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testBlueprint(), testImageIDs)
 	if err == nil || !strings.Contains(err.Error(), "forbidden content") {
 		t.Fatalf("expected forbidden content error for numeric rating, got: %v", err)
 	}
@@ -142,7 +147,7 @@ func TestParseAndValidatePlanNumericRating(t *testing.T) {
 func TestParseAndValidatePlanDropsUnknownImageIDs(t *testing.T) {
 	pc := mustPlanContent(t, validPlanJSON)
 	pc.Wardrobe.ImageIDs = []string{"img-ward-1", "img-fake-1"}
-	out, err := ParseAndValidatePlan(marshalPlan(t, pc), testHabitKeys, testImageIDs)
+	out, err := ParseAndValidatePlan(marshalPlan(t, pc), testBlueprint(), testImageIDs)
 	if err != nil {
 		t.Fatalf("unknown image IDs must not fail validation: %v", err)
 	}
@@ -151,10 +156,21 @@ func TestParseAndValidatePlanDropsUnknownImageIDs(t *testing.T) {
 	}
 }
 
+func TestParseAndValidatePlanBlockedIngredient(t *testing.T) {
+	pc := mustPlanContent(t, validPlanJSON)
+	pc.Skincare.Details = "Вечером нанеси ретинол на чистую кожу."
+	bp := testBlueprint()
+	bp.Skincare.BlockedActives = []string{"Ретинол", "retinol", "третиноин"}
+	_, err := ParseAndValidatePlan(marshalPlan(t, pc), bp, testImageIDs)
+	if err == nil || !strings.Contains(err.Error(), `blocked active ingredient "ретинол"`) {
+		t.Fatalf("expected blocked ingredient error, got: %v", err)
+	}
+}
+
 func TestParseAndValidatePlanEmptySummary(t *testing.T) {
 	pc := mustPlanContent(t, validPlanJSON)
 	pc.Summary = ""
-	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testHabitKeys, testImageIDs)
+	_, err := ParseAndValidatePlan(marshalPlan(t, pc), testBlueprint(), testImageIDs)
 	if err == nil || !strings.Contains(err.Error(), "summary is empty") {
 		t.Fatalf("expected empty summary error, got: %v", err)
 	}

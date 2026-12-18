@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand"
+	"strings"
 	"time"
 
 	"github.com/HarmonyWay/rebuild-api.git/internal/plans"
@@ -82,8 +83,9 @@ func (g *PlanGenerator) GeneratePlan(ctx context.Context, in GenerateInput) (Pla
 		attemptStart := time.Now()
 		resp, callErr := g.client.CreateChatCompletion(ctx, req)
 		if callErr == nil {
-			content, valErr := ParseAndValidatePlan(resp.Choices[0].Message.Content, in.Blueprint.HabitKeys, in.AllowedImageIDs)
-			if valErr == nil {
+			if len(resp.Choices) == 0 || strings.TrimSpace(resp.Choices[0].Message.Content) == "" {
+				callErr = &ValidationError{Reasons: []string{"provider returned no message content"}}
+			} else if content, valErr := ParseAndValidatePlan(resp.Choices[0].Message.Content, in.Blueprint, in.AllowedImageIDs); valErr == nil {
 				g.logger.InfoContext(ctx, "llm plan generated",
 					slog.String("model", g.model),
 					slog.Int("attempt", attempt),
@@ -98,15 +100,16 @@ func (g *PlanGenerator) GeneratePlan(ctx context.Context, in GenerateInput) (Pla
 					Attempts: attempts,
 					Duration: time.Since(start),
 				}, nil
+			} else {
+				callErr = valErr
 			}
-			callErr = valErr
 		}
 		lastErr = callErr
 		g.logger.WarnContext(ctx, "llm plan generation attempt failed",
 			slog.String("model", g.model),
 			slog.Int("attempt", attempt),
 			slog.Int64("duration_ms", time.Since(attemptStart).Milliseconds()),
-			slog.String("error_type", fmt.Sprintf("%T", callErr)),
+			slog.String("error", callErr.Error()),
 		)
 
 		if attempt == maxAttempts || !isRetryable(callErr) {

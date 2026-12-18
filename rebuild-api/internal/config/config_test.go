@@ -48,7 +48,7 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 	if cfg.LLM.MaxRetries != 1 {
 		t.Errorf("unexpected max retries: %d", cfg.LLM.MaxRetries)
 	}
-	if cfg.LLM.MaxOutputTokens != 4000 {
+	if cfg.LLM.MaxOutputTokens != 8000 {
 		t.Errorf("unexpected max output tokens: %d", cfg.LLM.MaxOutputTokens)
 	}
 	if cfg.LLM.Temperature != 0.4 {
