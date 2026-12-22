@@ -175,3 +175,40 @@ func TestParseAndValidatePlanEmptySummary(t *testing.T) {
 		t.Fatalf("expected empty summary error, got: %v", err)
 	}
 }
+
+func TestBlockedIngredientsAcrossPlanTexts(t *testing.T) {
+	for _, field := range []string{"summary", "habits.title", "habits.description", "skincare", "haircut", "wardrobe"} {
+		for _, text := range []string{"Нанеси ретинол", "Пока не используй ретинол", "Добавь салициловую кислоту", "Без салициловой кислоты"} {
+			t.Run(field+"/"+text, func(t *testing.T) {
+				pc := mustPlanContent(t, validPlanJSON)
+				switch field {
+				case "summary":
+					pc.Summary = text
+				case "habits.title":
+					pc.Habits[1].Title = text
+				case "habits.description":
+					pc.Habits[1].Description = text
+				case "skincare":
+					pc.Skincare.Details = text
+				case "haircut":
+					pc.Haircut.Teaser = text
+				case "wardrobe":
+					pc.Wardrobe.Details = text
+				}
+				bp := testBlueprint()
+				bp.Skincare.BlockedActives = []string{"ретинол", "салициловая кислота"}
+				_, err := ParseAndValidatePlan(marshalPlan(t, pc), bp, testImageIDs)
+				if err == nil || !strings.Contains(err.Error(), "blocked active ingredient") {
+					t.Fatalf("expected blocked ingredient error, got %v", err)
+				}
+			})
+		}
+	}
+}
+
+func TestBlockedIngredientWholeWords(t *testing.T) {
+	reasons := blockedIngredientReasons(map[string]string{"summary": "Безопасный уход с ниацинамидом и кремом."}, []string{"ретинол", "салициловая кислота", ""})
+	if len(reasons) != 0 {
+		t.Fatalf("unexpected reasons: %v", reasons)
+	}
+}

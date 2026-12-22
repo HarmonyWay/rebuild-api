@@ -6,6 +6,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/HarmonyWay/rebuild-api.git/internal/plans"
@@ -109,7 +110,7 @@ func ParseAndValidatePlan(content string, blueprint plans.Blueprint, allowedImag
 		texts[label+".description"] = h.Description
 	}
 
-	for _, reason := range blockedIngredientReasons(out.Skincare, blueprint.Skincare.BlockedActives) {
+	for _, reason := range blockedIngredientReasons(texts, blueprint.Skincare.BlockedActives) {
 		reasons = append(reasons, reason)
 	}
 
@@ -132,22 +133,46 @@ func ParseAndValidatePlan(content string, blueprint plans.Blueprint, allowedImag
 	return out, nil
 }
 
-func blockedIngredientReasons(sec plans.Section, blocked []string) []string {
+func blockedIngredientReasons(texts map[string]string, blocked []string) []string {
 	if len(blocked) == 0 {
 		return nil
 	}
-	text := strings.ToLower(sec.Teaser + "\n" + sec.Details)
 	var reasons []string
 	for _, b := range blocked {
 		b = strings.ToLower(strings.TrimSpace(b))
 		if b == "" {
 			continue
 		}
-		if strings.Contains(text, b) {
-			reasons = append(reasons, fmt.Sprintf("skincare mentions blocked active ingredient %q", b))
+		needle := ingredientWords(b)
+		for field, text := range texts {
+			words := ingredientWords(text)
+			for i := 0; len(needle) > 0 && i+len(needle) <= len(words); i++ {
+				if strings.Join(words[i:i+len(needle)], " ") == strings.Join(needle, " ") {
+					reasons = append(reasons, fmt.Sprintf("%s mentions blocked active ingredient %q", field, b))
+					break
+				}
+			}
 		}
 	}
 	return reasons
+}
+
+// ingredientWords normalizes common Russian case endings, without attempting
+// synonym or translation matching. Match whole tokens to avoid substring hits.
+func ingredientWords(text string) []string {
+	words := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+	for i, word := range words {
+		for _, ending := range []string{"овая", "овую", "овой", "овое", "овые", "овых", "овыми", "овому", "овым", "овом", "ами", "ями", "ом", "ем", "а", "я", "у", "ю", "ы", "и", "е"} {
+			stem := strings.TrimSuffix(word, ending)
+			if stem != word && utf8.RuneCountInString(stem) >= 4 {
+				words[i] = stem
+				break
+			}
+		}
+	}
+	return words
 }
 
 func filterAllowedIDs(ids, allowed []string) []string {
