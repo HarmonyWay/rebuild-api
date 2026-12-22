@@ -32,7 +32,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
-	log := logger.New(os.Stdout, cfg.IsDevelopment())
+	log := logger.New(os.Stdout, cfg.LogLevel)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
