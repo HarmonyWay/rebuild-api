@@ -23,6 +23,28 @@ func New() *Store { return &Store{} }
 func (s *Store) Create(_ context.Context, userID, responseID uuid.UUID, bp plans.Blueprint) (plans.Plan, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.create(userID, responseID, bp)
+}
+
+func (s *Store) CreateWithinLimit(_ context.Context, userID, responseID uuid.UUID, bp plans.Blueprint, since time.Time, limit int) (plans.Plan, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, p := range s.plans {
+		if p.UserID == userID && p.Active() {
+			return plans.Plan{}, plans.ErrBusy
+		}
+		if p.UserID == userID && p.CreatedAt.After(since) && p.Status != plans.StatusFailed {
+			n++
+		}
+	}
+	if n >= limit {
+		return plans.Plan{}, plans.ErrLimitReached
+	}
+	return s.create(userID, responseID, bp)
+}
+
+func (s *Store) create(userID, responseID uuid.UUID, bp plans.Blueprint) (plans.Plan, error) {
 	for _, p := range s.plans {
 		if p.UserID == userID && p.Active() {
 			return plans.Plan{}, plans.ErrBusy
@@ -47,18 +69,6 @@ func (s *Store) Latest(_ context.Context, userID uuid.UUID) (plans.Plan, error) 
 	return plans.Plan{}, plans.ErrNotFound
 }
 
-func (s *Store) CountSince(_ context.Context, userID uuid.UUID, since time.Time) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	n := 0
-	for _, p := range s.plans {
-		if p.UserID == userID && p.CreatedAt.After(since) && p.Status != plans.StatusFailed {
-			n++
-		}
-	}
-	return n, nil
-}
-
 func (s *Store) Claim(context.Context) (plans.Plan, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -66,38 +76,41 @@ func (s *Store) Claim(context.Context) (plans.Plan, bool, error) {
 		if p.Status == plans.StatusQueued {
 			s.plans[i].Status = plans.StatusGenerating
 			s.plans[i].Attempts++
+			s.plans[i].LeaseID = uuid.New()
 			return s.plans[i], true, nil
 		}
 	}
 	return plans.Plan{}, false, nil
 }
 
-func (s *Store) Complete(_ context.Context, id uuid.UUID, content plans.PlanContent, usage plans.Usage) error {
-	return s.update(id, func(p *plans.Plan) {
+func (s *Store) Complete(_ context.Context, lease plans.Lease, content plans.PlanContent, usage plans.Usage) error {
+	return s.update(lease, func(p *plans.Plan) {
 		p.Status, p.Content = plans.StatusReady, &content
 		p.Model, p.PromptTokens, p.CompletionTokens = usage.Model, usage.PromptTokens, usage.CompletionTokens
 	})
 }
 
-func (s *Store) Fail(_ context.Context, id uuid.UUID, code, _ string) error {
-	return s.update(id, func(p *plans.Plan) { p.Status, p.ErrorCode = plans.StatusFailed, code })
+func (s *Store) Fail(_ context.Context, lease plans.Lease, code, _ string) error {
+	return s.update(lease, func(p *plans.Plan) { p.Status, p.ErrorCode = plans.StatusFailed, code })
 }
 
-func (s *Store) Requeue(_ context.Context, id uuid.UUID) error {
-	return s.update(id, func(p *plans.Plan) { p.Status = plans.StatusQueued; p.Attempts-- })
+func (s *Store) Requeue(_ context.Context, lease plans.Lease) error {
+	return s.update(lease, func(p *plans.Plan) { p.Status = plans.StatusQueued; p.Attempts-- })
 }
 
 func (s *Store) RecoverStale(context.Context, time.Time, int, string) (int64, int64, error) {
 	return 0, 0, nil
 }
 
-// update changes a generating plan, like the SQL repository.
-func (s *Store) update(id uuid.UUID, change func(*plans.Plan)) error {
+// update changes a plan generating under lease, like the SQL repository.
+func (s *Store) update(lease plans.Lease, change func(*plans.Plan)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.plans {
-		if s.plans[i].ID == id && s.plans[i].Status == plans.StatusGenerating {
-			change(&s.plans[i])
+		p := &s.plans[i]
+		if p.ID == lease.PlanID && p.LeaseID == lease.ID && p.Status == plans.StatusGenerating {
+			change(p)
+			p.LeaseID = uuid.Nil
 			return nil
 		}
 	}

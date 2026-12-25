@@ -21,9 +21,10 @@ var (
 const limitWindow = 24 * time.Hour
 
 type Store interface {
-	Create(ctx context.Context, userID, responseID uuid.UUID, bp Blueprint) (Plan, error)
+	// CreateWithinLimit checks for a plan in progress and the limit and queues
+	// the plan atomically: ErrBusy, ErrLimitReached.
+	CreateWithinLimit(ctx context.Context, userID, responseID uuid.UUID, bp Blueprint, since time.Time, limit int) (Plan, error)
 	Latest(ctx context.Context, userID uuid.UUID) (Plan, error)
-	CountSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
 }
 
 type AnswerStore interface {
@@ -61,23 +62,10 @@ func (s *Service) Enqueue(ctx context.Context, userID uuid.UUID) (Plan, error) {
 		return Plan{}, ErrQuestionnaireRequired
 	}
 
-	// Checked before the limit, so a user waiting for a plan hears "in progress".
-	latest, err := s.plans.Latest(ctx, userID)
-	if err != nil && !errors.Is(err, ErrNotFound) {
-		return Plan{}, err
-	}
-	if err == nil && latest.Active() {
-		return Plan{}, ErrBusy
-	}
-	n, err := s.plans.CountSince(ctx, userID, s.now().Add(-limitWindow))
-	if err != nil {
-		return Plan{}, err
-	}
-	if n >= s.dailyLimit {
-		return Plan{}, ErrLimitReached
-	}
-
-	plan, err := s.plans.Create(ctx, userID, resp.ID, BuildBlueprint(resp.Answers))
+	// "In progress" is checked before the limit, so a user waiting for a plan
+	// hears that rather than "limit reached".
+	plan, err := s.plans.CreateWithinLimit(ctx, userID, resp.ID, BuildBlueprint(resp.Answers),
+		s.now().Add(-limitWindow), s.dailyLimit)
 	if err != nil {
 		return Plan{}, err
 	}

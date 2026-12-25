@@ -90,7 +90,7 @@ func TestPlanEndpoints(t *testing.T) {
 	// A worker finishes the plan.
 	ctx := context.Background()
 	p, _, _ := env.plans.Claim(ctx)
-	if err := env.plans.Complete(ctx, p.ID, planstest.Content(p.Blueprint), plans.Usage{}); err != nil {
+	if err := env.plans.Complete(ctx, p.Lease(), planstest.Content(p.Blueprint), plans.Usage{}); err != nil {
 		t.Fatal(err)
 	}
 	rec = do(env.h, "GET", "/plans/current", "", cookie)
@@ -115,7 +115,7 @@ func TestPlanLimit(t *testing.T) {
 	for range 3 {
 		wantStatus(t, do(env.h, "POST", "/plans/generate", "", cookie), http.StatusAccepted)
 		p, _, _ := env.plans.Claim(ctx)
-		env.plans.Complete(ctx, p.ID, planstest.Content(p.Blueprint), plans.Usage{})
+		env.plans.Complete(ctx, p.Lease(), planstest.Content(p.Blueprint), plans.Usage{})
 	}
 	rec := do(env.h, "POST", "/plans/generate", "", cookie)
 	wantStatus(t, rec, http.StatusTooManyRequests)

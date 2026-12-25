@@ -8,8 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/HarmonyWay/rebuild-api/internal/llm"
 	"github.com/HarmonyWay/rebuild-api/internal/plans"
 )
@@ -20,9 +18,9 @@ const ErrorCodeGenerationFailed = "generation_failed"
 
 type PlanQueue interface {
 	Claim(ctx context.Context) (plans.Plan, bool, error)
-	Complete(ctx context.Context, id uuid.UUID, content plans.PlanContent, usage plans.Usage) error
-	Fail(ctx context.Context, id uuid.UUID, code, detail string) error
-	Requeue(ctx context.Context, id uuid.UUID) error
+	Complete(ctx context.Context, lease plans.Lease, content plans.PlanContent, usage plans.Usage) error
+	Fail(ctx context.Context, lease plans.Lease, code, detail string) error
+	Requeue(ctx context.Context, lease plans.Lease) error
 	RecoverStale(ctx context.Context, olderThan time.Time, maxAttempts int, code string) (requeued, failed int64, err error)
 }
 
@@ -112,7 +110,7 @@ func (w *PlanWorkers) process(ctx context.Context, plan plans.Plan) {
 	var err error
 	switch {
 	case genErr == nil:
-		err = w.queue.Complete(saveCtx, plan.ID, result.Content, plans.Usage{
+		err = w.queue.Complete(saveCtx, plan.Lease(), result.Content, plans.Usage{
 			Model:            result.Model,
 			PromptTokens:     result.Usage.PromptTokens,
 			CompletionTokens: result.Usage.CompletionTokens,
@@ -121,14 +119,16 @@ func (w *PlanWorkers) process(ctx context.Context, plan plans.Plan) {
 			log.InfoContext(ctx, "plan ready", "duration_ms", result.Duration.Milliseconds())
 		}
 	case ctx.Err() != nil: // shutting down, not the plan's fault
-		err = w.queue.Requeue(saveCtx, plan.ID)
+		err = w.queue.Requeue(saveCtx, plan.Lease())
 		log.InfoContext(saveCtx, "plan requeued on shutdown")
 	default:
-		err = w.queue.Fail(saveCtx, plan.ID, ErrorCodeGenerationFailed, genErr.Error())
+		err = w.queue.Fail(saveCtx, plan.Lease(), ErrorCodeGenerationFailed, genErr.Error())
 		log.WarnContext(ctx, "plan generation failed", "error", genErr)
 	}
 	if err != nil {
-		// The plan stays generating; the sweeper requeues it later.
+		// ErrNotFound: stale recovery took the plan away while this worker was
+		// stuck, and it may belong to another worker now. Otherwise the plan
+		// stays generating and the sweeper requeues it later.
 		log.ErrorContext(saveCtx, "save plan outcome failed", "error", err)
 	}
 }

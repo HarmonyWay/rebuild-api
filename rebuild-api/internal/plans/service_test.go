@@ -68,11 +68,11 @@ func TestDailyLimit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		store.Claim(ctx)
+		claimed, _, _ := store.Claim(ctx)
 		if fail {
-			store.Fail(ctx, p.ID, "generation_failed", "")
+			store.Fail(ctx, claimed.Lease(), "generation_failed", "")
 		} else {
-			store.Complete(ctx, p.ID, planstest.Content(p.Blueprint), plans.Usage{})
+			store.Complete(ctx, claimed.Lease(), planstest.Content(p.Blueprint), plans.Usage{})
 		}
 		return p
 	}
