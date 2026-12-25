@@ -33,6 +33,15 @@ type Config struct {
 	// when the server is reachable solely through our reverse proxy.
 	TrustProxy bool
 	LLM        LLMConfig
+	Plans      PlansConfig
+}
+
+// PlansConfig controls plan generation.
+type PlansConfig struct {
+	// Workers is how many plans are generated at once.
+	Workers int
+	// DailyLimit is how many plans one user may generate in 24 hours.
+	DailyLimit int
 }
 
 // LLMConfig holds settings for the OpenAI-compatible LLM provider (Kimi by default).
@@ -104,6 +113,18 @@ func loadFromEnv() (Config, error) {
 	var llmErrs []error
 	c.LLM, llmErrs = loadLLM()
 	errs = append(errs, llmErrs...)
+
+	var err error
+	if c.Plans.Workers, err = getInt("PLAN_WORKERS", 3); err != nil {
+		errs = append(errs, err)
+	} else if c.Plans.Workers < 1 || c.Plans.Workers > 20 {
+		errs = append(errs, errors.New("PLAN_WORKERS must be between 1 and 20"))
+	}
+	if c.Plans.DailyLimit, err = getInt("PLAN_DAILY_LIMIT", 3); err != nil {
+		errs = append(errs, err)
+	} else if c.Plans.DailyLimit < 1 {
+		errs = append(errs, errors.New("PLAN_DAILY_LIMIT must be at least 1"))
+	}
 
 	return c, errors.Join(errs...)
 }

@@ -68,8 +68,7 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) me(w http.ResponseWriter, r *http.Request) {
-	id := r.Context().Value(userIDKey{}).(uuid.UUID)
-	user, err := s.auth.User(r.Context(), id)
+	user, err := s.auth.User(r.Context(), currentUser(r))
 	if err != nil {
 		s.authError(w, r, err)
 		return

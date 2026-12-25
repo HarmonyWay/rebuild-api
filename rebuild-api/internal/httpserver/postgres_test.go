@@ -24,7 +24,7 @@ import (
 	"github.com/HarmonyWay/rebuild-api/migrations"
 )
 
-const latestSchemaVersion = 3
+const latestSchemaVersion = 6
 
 // testDB connects to TEST_DATABASE_URL with an up-to-date schema. These tests
 // drop all tables, so they refuse any database whose name does not end in _test.

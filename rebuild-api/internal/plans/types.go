@@ -12,6 +12,8 @@ type Blueprint struct {
 
 // Profile contains the user's high-level goals and constraints.
 type Profile struct {
+	Gender            string   `json:"gender,omitempty"`
+	AgeRange          string   `json:"age_range,omitempty"`
 	Goals             []string `json:"goals,omitempty"`
 	StyleGoal         string   `json:"style_goal,omitempty"`
 	Climate           string   `json:"climate,omitempty"`
@@ -22,6 +24,7 @@ type Profile struct {
 // HaircutBlueprint constrains haircut recommendations.
 type HaircutBlueprint struct {
 	FaceShape   string   `json:"face_shape,omitempty"`
+	HairLength  string   `json:"hair_length,omitempty"`
 	HairTexture string   `json:"hair_texture,omitempty"`
 	HairDensity string   `json:"hair_density,omitempty"`
 	Maintenance string   `json:"maintenance,omitempty"`

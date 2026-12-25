@@ -212,3 +212,24 @@ func TestBlockedIngredientWholeWords(t *testing.T) {
 		t.Fatalf("unexpected reasons: %v", reasons)
 	}
 }
+
+func TestBlockedIngredientCaseForms(t *testing.T) {
+	cases := map[string]string{
+		"салициловая кислота": "средство с салициловой кислотой",
+		"гликолевая кислота":  "используйте гликолевую кислоту",
+		"молочная кислота":    "пилинг с молочной кислотой",
+		"ретиноиды":           "избегайте ретиноидов",
+		"ретинол":             "крем с ретинолом",
+		"азелаиновая кислота": "азелаиновую кислоту вечером",
+	}
+	for blocked, text := range cases {
+		if r := blockedIngredientReasons(map[string]string{"details": text}, []string{blocked}); len(r) == 0 {
+			t.Errorf("%q not detected in %q", blocked, text)
+		}
+	}
+	// Other acids are not the blocked one.
+	if r := blockedIngredientReasons(map[string]string{"details": "гиалуроновая кислота и азелаиновой кислотой"},
+		[]string{"салициловая кислота"}); len(r) != 0 {
+		t.Errorf("false positive: %v", r)
+	}
+}
