@@ -53,15 +53,17 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	s.startSession(w, r, user, http.StatusOK)
 }
 
-// logout ends this device's session; other devices stay logged in.
+// logout ends this device's session; other devices stay logged in. The cookie
+// is cleared only once the session is gone: if revoking fails, the browser
+// keeps the cookie and can retry, instead of leaving a live session behind.
 func (s *server) logout(w http.ResponseWriter, r *http.Request) {
-	s.setCookie(w, "", -1)
 	if cookie, err := r.Cookie(sessionCookie); err == nil {
 		if err := s.auth.Logout(r.Context(), cookie.Value); err != nil {
 			s.authError(w, r, err)
 			return
 		}
 	}
+	s.setCookie(w, "", -1)
 	w.WriteHeader(http.StatusNoContent)
 }
 

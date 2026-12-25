@@ -2,12 +2,15 @@ package httpserver
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/HarmonyWay/rebuild-api/internal/auth"
 	"github.com/HarmonyWay/rebuild-api/internal/auth/authtest"
@@ -17,8 +20,13 @@ const testSecret = "0123456789abcdef0123456789abcdef"
 
 func newTestHandler(t *testing.T) (http.Handler, *authtest.Users) {
 	t.Helper()
+	return newTestHandlerWith(t, authtest.NewSessions())
+}
+
+func newTestHandlerWith(t *testing.T, sessionStore auth.SessionStore) (http.Handler, *authtest.Users) {
+	t.Helper()
 	userStore := authtest.NewUsers()
-	service, err := auth.NewService(userStore, authtest.NewSessions(), auth.NewTokens(testSecret))
+	service, err := auth.NewService(userStore, sessionStore, auth.NewTokens(testSecret))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,5 +167,66 @@ func TestClientIP(t *testing.T) {
 	}
 	if got := clientIP(req, true); got != "2.2.2.2" {
 		t.Errorf("behind proxy: %s", got)
+	}
+}
+
+// failingSessions makes Delete fail while failDelete is set, as if the database were down.
+type failingSessions struct {
+	*authtest.Sessions
+	failDelete bool
+}
+
+func (f *failingSessions) Delete(ctx context.Context, id uuid.UUID) error {
+	if f.failDelete {
+		return errors.New("database is down")
+	}
+	return f.Sessions.Delete(ctx, id)
+}
+
+func TestLogoutKeepsCookieWhenRevokeFails(t *testing.T) {
+	store := &failingSessions{Sessions: authtest.NewSessions()}
+	h, _ := newTestHandlerWith(t, store)
+	cookie := do(h, "POST", "/auth/register", validUser).Result().Cookies()[0]
+
+	store.failDelete = true
+	rec := do(h, "POST", "/auth/logout", "", cookie)
+	wantStatus(t, rec, http.StatusInternalServerError)
+	if c := rec.Result().Cookies(); len(c) != 0 {
+		t.Fatalf("failed logout must keep the cookie, got %+v", c)
+	}
+	wantStatus(t, do(h, "GET", "/me", "", cookie), http.StatusOK)
+
+	// The browser still has the cookie, so the retry revokes the session.
+	store.failDelete = false
+	rec = do(h, "POST", "/auth/logout", "", cookie)
+	wantStatus(t, rec, http.StatusNoContent)
+	if c := rec.Result().Cookies(); len(c) != 1 || c[0].MaxAge >= 0 {
+		t.Fatalf("logout did not clear the cookie: %+v", c)
+	}
+	wantStatus(t, do(h, "GET", "/me", "", cookie), http.StatusUnauthorized)
+}
+
+func TestReadJSONAcceptsExactlyOneValue(t *testing.T) {
+	big := strings.Repeat(" ", maxBodyBytes) // whitespace is valid JSON padding
+	tests := []struct {
+		name, body string
+		status     int
+		code       string
+	}{
+		{"second object", validUser + `{"email":"x@example.com"}`, 400, "invalid_json"},
+		{"trailing garbage", validUser + ` garbage`, 400, "invalid_json"},
+		{"limit exceeded after a valid object", validUser + big, 413, "body_too_large"},
+		{"limit exceeded inside the object", `{"email":"` + strings.Repeat("a", maxBodyBytes) + `"}`, 413, "body_too_large"},
+		{"trailing whitespace", validUser + " \n", 401, "invalid_credentials"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := newTestHandler(t) // fresh handler: the login rate limit is per handler
+			rec := do(h, "POST", "/auth/login", tt.body)
+			wantStatus(t, rec, tt.status)
+			if !strings.Contains(rec.Body.String(), `"`+tt.code+`"`) {
+				t.Fatalf("body = %s, want code %s", rec.Body, tt.code)
+			}
+		})
 	}
 }

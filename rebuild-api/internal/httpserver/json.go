@@ -2,6 +2,8 @@ package httpserver
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"mime"
 	"net/http"
 )
@@ -27,9 +29,19 @@ func readJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 		writeError(w, http.StatusUnsupportedMediaType, "json_required")
 		return false
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes)).Decode(dst); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_json")
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	err = dec.Decode(dst)
+	if err == nil {
+		// The body must hold exactly one JSON value: reading on to EOF rejects
+		// trailing data and also applies the size limit to the whole body.
+		if err = dec.Decode(&struct{}{}); errors.Is(err, io.EOF) {
+			return true
+		}
+	}
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		writeError(w, http.StatusRequestEntityTooLarge, "body_too_large")
 		return false
 	}
-	return true
+	writeError(w, http.StatusBadRequest, "invalid_json")
+	return false
 }
