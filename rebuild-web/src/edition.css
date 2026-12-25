@@ -1,0 +1,332 @@
+﻿:root {
+  --cobalt: #2447e8;
+}
+.edition-page {
+  min-height: 100svh;
+}
+.guest-header {
+  gap: 25px;
+  min-height: 94px;
+}
+.guest-header .example-link {
+  margin-left: auto;
+  font-size: 12px;
+}
+.brand-dot {
+  color: var(--cobalt);
+}
+.outline-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 24px;
+  border: 1px solid var(--ink);
+  background: transparent;
+  font-size: 13px;
+}
+.edition-intro {
+  padding: 42px 0 30px;
+}
+.edition-intro h1 {
+  font-size: clamp(54px, 7vw, 100px);
+  margin: 24px 0;
+  line-height: 0.95;
+}
+.edition-intro p {
+  font-size: 16px;
+  max-width: 580px;
+}
+.choose-label {
+  display: block;
+  color: var(--cobalt);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  margin-top: 30px;
+}
+.edition-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 30px;
+}
+.goal-cover {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.goal-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 265px;
+  padding: 0;
+  border: 0;
+  background: var(--stone);
+  overflow: hidden;
+  text-align: left;
+  animation: assemble 650ms both cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.goal-photo-0 {
+  height: 310px;
+}
+.goal-photo-1 {
+  margin-top: 35px;
+}
+.goal-photo-3 {
+  height: 310px;
+  margin-top: -10px;
+}
+.goal-photo img,
+.goal-photo .image-fallback {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    transform 0.25s,
+    filter 0.25s;
+}
+.goal-photo:hover img {
+  transform: scale(1.03);
+}
+.photo-label {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--ink);
+  color: var(--ivory);
+  padding: 16px;
+  font-size: 16px;
+  min-height: 54px;
+}
+.photo-index {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: var(--ivory);
+  padding: 6px 9px;
+  font-size: 11px;
+}
+.goal-photo[aria-pressed="true"] {
+  outline: 4px solid var(--cobalt);
+  outline-offset: 0;
+}
+.goal-photo[aria-pressed="true"] .photo-label {
+  background: var(--cobalt);
+}
+.has-selection .goal-photo[aria-pressed="false"] img {
+  filter: saturate(0.25) brightness(0.85);
+}
+.selected-label {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: var(--cobalt);
+  color: white;
+  padding: 8px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+.goal-preview {
+  align-self: start;
+  background: var(--ivory);
+  padding: 32px;
+  min-width: 0;
+  border-top: 5px solid var(--cobalt);
+}
+.goal-preview h2 {
+  font-size: 52px;
+  margin: 30px 0 22px;
+}
+.goal-preview p {
+  font-size: 15px;
+}
+.goal-preview .primary-button {
+  margin-top: 30px;
+}
+.primary-button,
+.plan-page .cta,
+.auth-submit {
+  background: var(--cobalt);
+  color: white;
+  border-color: var(--cobalt);
+  font-size: 14px;
+  min-height: 52px;
+}
+.primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px;
+  text-decoration: none;
+}
+.example-note {
+  font-size: 12px;
+  line-height: 1.6;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+  margin-top: 25px;
+  color: var(--muted);
+}
+.preview-number {
+  display: block;
+  font:
+    500 100px "Cormorant Garamond",
+    serif;
+  color: var(--cobalt);
+  margin-top: 35px;
+}
+.edition-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+  padding: 50px 0;
+  font:
+    500 38px "Cormorant Garamond",
+    serif;
+}
+.edition-page dialog {
+  padding: 0;
+  max-width: 520px;
+  max-height: 90svh;
+  overflow: auto;
+}
+.edition-page dialog .close {
+  z-index: 2;
+}
+.edition-page dialog .auth-panel {
+  max-width: none;
+  padding-top: 50px;
+}
+.plan-page aside {
+  background: var(--ink);
+}
+.plan-page .number {
+  color: var(--cobalt);
+}
+.plan-page nav a[aria-current]::after {
+  background: var(--cobalt);
+  height: 2px;
+}
+.plan-page .selected-goal {
+  border-left: 4px solid var(--cobalt);
+  padding-left: 22px;
+}
+.selected-goal-label {
+  display: block;
+  color: var(--cobalt);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+}
+.goal-preview > * {
+  animation: preview-in 0.25s ease-out;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 4px;
+}
+@keyframes assemble {
+  from {
+    opacity: 0;
+    transform: translateY(25px) rotate(-2deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+}
+@keyframes preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 1023px) {
+  .edition-workspace {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .goal-preview {
+    padding: 24px;
+  }
+  .goal-preview h2 {
+    font-size: 40px;
+  }
+}
+@media (max-width: 767px) {
+  .guest-header {
+    min-height: 80px;
+    gap: 12px;
+  }
+  .guest-header .example-link {
+    display: none;
+  }
+  .guest-header .outline-button {
+    margin-left: auto;
+  }
+  .edition-intro {
+    padding-top: 30px;
+  }
+  .edition-intro h1 {
+    font-size: 54px;
+  }
+  .edition-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 25px;
+  }
+  .goal-cover {
+    gap: 12px;
+  }
+  .goal-photo,
+  .goal-photo-0,
+  .goal-photo-3 {
+    height: 210px;
+    margin-top: 0;
+  }
+  .goal-photo-1 {
+    margin-top: 16px;
+  }
+  .photo-label {
+    font-size: 13px;
+    padding: 12px;
+    gap: 8px;
+  }
+  .goal-preview {
+    padding: 24px;
+  }
+  .preview-number {
+    font-size: 70px;
+    margin-top: 15px;
+  }
+  .edition-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+    font-size: 32px;
+  }
+  .edition-page footer {
+    gap: 15px;
+    flex-wrap: wrap;
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-photo,
+  .goal-preview > * {
+    animation: none;
+  }
+  .goal-photo img {
+    transition: none;
+  }
+  .goal-photo:hover img {
+    transform: none;
+  }
+}
