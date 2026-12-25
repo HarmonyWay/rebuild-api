@@ -6,7 +6,86 @@ import (
 	"time"
 )
 
+// setValidEnv sets a complete valid configuration; tests then change one thing.
+func setValidEnv(t *testing.T) {
+	t.Helper()
+	for k, v := range map[string]string{
+		"APP_ENV":      EnvDevelopment,
+		"HTTP_ADDR":    "",
+		"WEB_APP_URL":  "http://localhost:5173",
+		"DATABASE_URL": "postgres://localhost/test",
+		"JWT_SECRET":   "0123456789abcdef0123456789abcdef",
+		"TRUST_PROXY":  "",
+		"LOG_LEVEL":    "",
+		"LLM_API_KEY":  "key",
+		"LLM_MODEL":    "kimi-test",
+	} {
+		t.Setenv(k, v)
+	}
+}
+
+func TestLoadJWTSecret(t *testing.T) {
+	tests := []struct {
+		name, env, secret string
+		wantErr           bool
+	}{
+		{"example secret in development", "development", placeholderSecret, false},
+		{"example secret in production", "production", placeholderSecret, true},
+		{"example secret without APP_ENV", "", placeholderSecret, true},
+		{"short secret", "development", "short", true},
+		{"strong secret in production", "production", "0123456789abcdef0123456789abcdef", false},
+		{"unknown environment", "staging", "0123456789abcdef0123456789abcdef", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setValidEnv(t)
+			t.Setenv("APP_ENV", tt.env)
+			t.Setenv("JWT_SECRET", tt.secret)
+			if _, err := loadFromEnv(); (err != nil) != tt.wantErr {
+				t.Fatalf("loadFromEnv() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestLoadLogLevel(t *testing.T) {
+	tests := []struct {
+		env, level, want string
+		wantErr          bool
+	}{
+		{EnvDevelopment, "", "debug", false},
+		{EnvProduction, "", "info", false},
+		{EnvProduction, "warn", "warn", false},
+		{EnvDevelopment, "verbose", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.env+"/"+tt.level, func(t *testing.T) {
+			setValidEnv(t)
+			t.Setenv("APP_ENV", tt.env)
+			t.Setenv("LOG_LEVEL", tt.level)
+			cfg, err := loadFromEnv()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("loadFromEnv() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if !tt.wantErr && cfg.LogLevel != tt.want {
+				t.Fatalf("LogLevel = %q, want %q", cfg.LogLevel, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoadReportsAllErrors(t *testing.T) {
+	setValidEnv(t)
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("LLM_API_KEY", "")
+	_, err := loadFromEnv()
+	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL") || !strings.Contains(err.Error(), "LLM_API_KEY") {
+		t.Fatalf("error = %v, want both DATABASE_URL and LLM_API_KEY", err)
+	}
+}
+
 func TestLoadFromEnvRequiresAPIKey(t *testing.T) {
+	setValidEnv(t)
 	t.Setenv("LLM_API_KEY", "")
 	t.Setenv("LLM_MODEL", "kimi-test")
 
@@ -17,6 +96,7 @@ func TestLoadFromEnvRequiresAPIKey(t *testing.T) {
 }
 
 func TestLoadFromEnvRequiresModel(t *testing.T) {
+	setValidEnv(t)
 	t.Setenv("LLM_API_KEY", "key")
 	t.Setenv("LLM_MODEL", "")
 
@@ -27,6 +107,7 @@ func TestLoadFromEnvRequiresModel(t *testing.T) {
 }
 
 func TestLoadFromEnvDefaults(t *testing.T) {
+	setValidEnv(t)
 	t.Setenv("LLM_API_KEY", "key")
 	t.Setenv("LLM_MODEL", "kimi-test")
 	t.Setenv("LLM_BASE_URL", "")
@@ -57,6 +138,7 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 }
 
 func TestLoadFromEnvOverrides(t *testing.T) {
+	setValidEnv(t)
 	t.Setenv("LLM_API_KEY", "key")
 	t.Setenv("LLM_MODEL", "kimi-test")
 	t.Setenv("LLM_BASE_URL", "https://example.com/v1")
@@ -79,6 +161,7 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 }
 
 func TestLoadFromEnvInvalidValues(t *testing.T) {
+	setValidEnv(t)
 	t.Setenv("LLM_API_KEY", "key")
 	t.Setenv("LLM_MODEL", "kimi-test")
 

@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/HarmonyWay/rebuild-api.git/internal/plans"
+	"github.com/HarmonyWay/rebuild-api/internal/plans"
 )
 
 const (

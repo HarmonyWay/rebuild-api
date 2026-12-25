@@ -1,13 +1,15 @@
+// Package logger builds the application's JSON logger.
 package logger
 
 import (
+	"io"
 	"log/slog"
-	"os"
 	"strings"
 )
 
-// New returns a JSON slog logger writing to stdout at the given level.
-func New(level string) *slog.Logger {
+// New returns a JSON logger writing to w at the given level: debug, info,
+// warn (or warning) or error. Anything else means info.
+func New(w io.Writer, level string) *slog.Logger {
 	var lvl slog.Level
 	switch strings.ToLower(strings.TrimSpace(level)) {
 	case "debug":
@@ -19,5 +21,5 @@ func New(level string) *slog.Logger {
 	default:
 		lvl = slog.LevelInfo
 	}
-	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: lvl}))
+	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: lvl}))
 }

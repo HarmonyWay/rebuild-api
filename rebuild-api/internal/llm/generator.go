@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/HarmonyWay/rebuild-api.git/internal/plans"
+	"github.com/HarmonyWay/rebuild-api/internal/plans"
 )
 
 // GenerateInput is everything PlanGenerator needs for one plan generation.

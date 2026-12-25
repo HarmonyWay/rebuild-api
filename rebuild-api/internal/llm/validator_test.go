@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/HarmonyWay/rebuild-api.git/internal/plans"
+	"github.com/HarmonyWay/rebuild-api/internal/plans"
 )
 
 const validPlanJSON = `{

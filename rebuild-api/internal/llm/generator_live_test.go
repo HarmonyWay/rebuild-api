@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HarmonyWay/rebuild-api.git/internal/plans"
+	"github.com/HarmonyWay/rebuild-api/internal/plans"
 )
 
 // TestKimiLive runs one real generation against the Moonshot API.

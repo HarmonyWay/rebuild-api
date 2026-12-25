@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/HarmonyWay/rebuild-api.git/internal/plans"
+	"github.com/HarmonyWay/rebuild-api/internal/plans"
 )
 
 const planSystemPrompt = `Ты — Rebuild, поддерживающий и практичный коуч по уходу за собой и стилю. Твоя задача — составить персональный план (стрижка, уход за кожей, гардероб, привычки) на основе строго заданных входных данных.
