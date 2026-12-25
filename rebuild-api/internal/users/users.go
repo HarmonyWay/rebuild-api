@@ -24,6 +24,7 @@ type User struct {
 	ID           uuid.UUID
 	Email        string
 	PasswordHash string
+	Timezone     string
 	CreatedAt    time.Time
 }
 
@@ -35,10 +36,11 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{pool: pool}
 }
 
-func (r *Repository) Create(ctx context.Context, email, passwordHash string) (User, error) {
+// Create adds a user. timezone must be valid (see ValidTimezone).
+func (r *Repository) Create(ctx context.Context, email, passwordHash, timezone string) (User, error) {
 	u, err := scan(r.pool.QueryRow(ctx,
-		`INSERT INTO users (email, password_hash) VALUES ($1, $2)
-		 RETURNING id, email, password_hash, created_at`, email, passwordHash))
+		`INSERT INTO users (email, password_hash, timezone) VALUES ($1, $2, $3)
+		 RETURNING `+userColumns, email, passwordHash, timezone))
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
 		return User{}, ErrEmailTaken
@@ -48,17 +50,31 @@ func (r *Repository) Create(ctx context.Context, email, passwordHash string) (Us
 
 func (r *Repository) ByEmail(ctx context.Context, email string) (User, error) {
 	return scan(r.pool.QueryRow(ctx,
-		`SELECT id, email, password_hash, created_at FROM users WHERE email = $1`, email))
+		`SELECT `+userColumns+` FROM users WHERE email = $1`, email))
 }
 
 func (r *Repository) ByID(ctx context.Context, id uuid.UUID) (User, error) {
 	return scan(r.pool.QueryRow(ctx,
-		`SELECT id, email, password_hash, created_at FROM users WHERE id = $1`, id))
+		`SELECT `+userColumns+` FROM users WHERE id = $1`, id))
 }
+
+// SetTimezone changes the user's time zone. timezone must be valid.
+func (r *Repository) SetTimezone(ctx context.Context, id uuid.UUID, timezone string) error {
+	tag, err := r.pool.Exec(ctx, `UPDATE users SET timezone = $2 WHERE id = $1`, id, timezone)
+	if err != nil {
+		return fmt.Errorf("set timezone: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+const userColumns = `id, email, password_hash, timezone, created_at`
 
 func scan(row pgx.Row) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Timezone, &u.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}

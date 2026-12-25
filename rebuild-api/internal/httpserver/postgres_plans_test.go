@@ -51,7 +51,7 @@ func (fakeProvider) CreateChatCompletion(_ context.Context, req llm.ChatRequest)
 func testUser(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	u, err := users.NewRepository(pool).Create(ctx, "it-"+uuid.NewString()[:8]+"@example.com", "hash")
+	u, err := users.NewRepository(pool).Create(ctx, "it-"+uuid.NewString()[:8]+"@example.com", "hash", "UTC")
 	if err != nil {
 		t.Fatal(err)
 	}
