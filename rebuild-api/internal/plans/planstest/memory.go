@@ -69,6 +69,17 @@ func (s *Store) Latest(_ context.Context, userID uuid.UUID) (plans.Plan, error) 
 	return plans.Plan{}, plans.ErrNotFound
 }
 
+func (s *Store) LatestReady(_ context.Context, userID uuid.UUID) (plans.Plan, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range slices.Backward(s.plans) {
+		if p.UserID == userID && p.Status == plans.StatusReady {
+			return p, nil
+		}
+	}
+	return plans.Plan{}, plans.ErrNotFound
+}
+
 func (s *Store) Claim(context.Context) (plans.Plan, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

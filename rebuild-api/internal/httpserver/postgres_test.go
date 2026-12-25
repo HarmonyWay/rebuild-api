@@ -24,7 +24,7 @@ import (
 	"github.com/HarmonyWay/rebuild-api/migrations"
 )
 
-const latestSchemaVersion = 6
+const latestSchemaVersion = 8
 
 // testDB connects to TEST_DATABASE_URL with an up-to-date schema. These tests
 // drop all tables, so they refuse any database whose name does not end in _test.
@@ -131,7 +131,7 @@ func TestPostgresSessions(t *testing.T) {
 	ctx := context.Background()
 	repo := sessions.NewRepository(pool)
 
-	user, err := users.NewRepository(pool).Create(ctx, "it-"+uuid.NewString()[:8]+"@example.com", "hash")
+	user, err := users.NewRepository(pool).Create(ctx, "it-"+uuid.NewString()[:8]+"@example.com", "hash", "UTC")
 	if err != nil {
 		t.Fatal(err)
 	}

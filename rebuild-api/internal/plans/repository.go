@@ -151,6 +151,14 @@ func (r *Repository) Latest(ctx context.Context, userID uuid.UUID) (Plan, error)
 		 ORDER BY created_at DESC LIMIT 1`, userID))
 }
 
+// LatestReady returns the user's most recent generated plan. A newer plan
+// still generating or failed does not hide it.
+func (r *Repository) LatestReady(ctx context.Context, userID uuid.UUID) (Plan, error) {
+	return scanPlan(r.pool.QueryRow(ctx,
+		`SELECT `+planColumns+` FROM plans WHERE user_id = $1 AND status = 'ready'
+		 ORDER BY created_at DESC LIMIT 1`, userID))
+}
+
 // CountSince counts the user's plans created after since, except failed ones:
 // a failure is our problem and should not use up the user's limit.
 func (r *Repository) CountSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {

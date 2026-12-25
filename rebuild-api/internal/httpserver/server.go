@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/HarmonyWay/rebuild-api/internal/auth"
+	"github.com/HarmonyWay/rebuild-api/internal/checkins"
 	"github.com/HarmonyWay/rebuild-api/internal/plans"
 )
 
@@ -21,6 +22,7 @@ type Deps struct {
 	Auth          *auth.Service
 	Questionnaire QuestionnaireStore
 	Plans         *plans.Service
+	Checkins      *checkins.Service
 	PingDB        func(context.Context) error
 	WebAppURL     string
 	SecureCookies bool
@@ -32,13 +34,14 @@ type server struct {
 	auth          *auth.Service
 	questionnaire QuestionnaireStore
 	plans         *plans.Service
+	checkins      *checkins.Service
 	pingDB        func(context.Context) error
 	secureCookies bool
 }
 
 func NewHandler(d Deps) http.Handler {
 	s := &server{
-		log: d.Log, auth: d.Auth, questionnaire: d.Questionnaire, plans: d.Plans,
+		log: d.Log, auth: d.Auth, questionnaire: d.Questionnaire, plans: d.Plans, checkins: d.Checkins,
 		pingDB: d.PingDB, secureCookies: d.SecureCookies,
 	}
 
@@ -66,10 +69,13 @@ func NewHandler(d Deps) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAuth)
 			r.Get("/me", s.me)
+			r.Patch("/me", s.updateMe)
 			r.Get("/questionnaire", s.getAnswers)
 			r.Put("/questionnaire", s.saveAnswers)
 			r.Post("/plans/generate", s.generatePlan)
 			r.Get("/plans/current", s.currentPlan)
+			r.Get("/checkins", s.checkinOverview)
+			r.Put("/checkins/today", s.checkIn)
 		})
 	})
 	return r

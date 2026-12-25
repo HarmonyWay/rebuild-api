@@ -14,13 +14,30 @@ The session lasts 30 days from the last activity and is renewed by the server.
 
 | Route | Body | Success | Errors |
 | --- | --- | --- | --- |
-| `POST /auth/register` | `{"email","password"}` | `201` user | `400 invalid_email`, `400 invalid_password`, `409 email_taken`, `429` |
-| `POST /auth/login` | `{"email","password"}` | `200` user | `401 invalid_credentials`, `429` |
+| `POST /auth/register` | `{"email","password","timezone"}` | `201` user | `400 invalid_email`, `400 invalid_password`, `409 email_taken`, `429` |
+| `POST /auth/login` | `{"email","password","timezone"}` | `200` user | `401 invalid_credentials`, `429` |
 | `POST /auth/logout` | — | `204` | `500` (cookie kept, retry) |
 | `GET /me` | — | `200` user | `401 unauthorized` |
+| `PATCH /me` | `{"timezone"}` | `200` user | `400 invalid_timezone`, `401` |
 
-User: `{"id", "email", "created_at"}`. Password: 8–72 characters. Login and
-register allow 10 attempts per minute per IP.
+User: `{"id", "email", "timezone", "created_at"}`. Password: 8–72 characters.
+Login and register allow 10 attempts per minute per IP.
+
+### Time zone
+
+The server tells the user's local date (for check-ins) and, later, local
+time (for reminders) from their IANA time zone, such as `Europe/Moscow`.
+Always send the browser's zone:
+
+```js
+const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+```
+
+- Send it in `register` and `login`. An unknown zone never blocks them:
+  register falls back to `Europe/Moscow`, login keeps the stored zone.
+- When the app opens with an existing session, compare it with `timezone`
+  from `GET /me` and send `PATCH /me {"timezone"}` if it differs (the user
+  moved or travels).
 
 Every route below marked 🔒 answers `401 unauthorized` without a session.
 
@@ -123,5 +140,54 @@ Generation usually takes 20–60 seconds.
 - `failed` has `error_code: "generation_failed"`; offer to try again
   (`POST /plans/generate`).
 - `404 plan_not_found` if the user has never generated a plan.
+
+## Habit check-ins
+
+Habits come from the user's latest **ready** plan; a newer plan still
+generating does not take them away. Open to every user with a plan for now
+(later: subscribers only, answered with `403 subscription_required`).
+
+Days are the user's local days, from their stored time zone (see
+"Time zone" above). Only today can be checked in; the client sends no date.
+
+### `PUT /checkins/today` 🔒
+
+Saves today's check-in, replacing an earlier one the same day. Send the full
+list of habits done today; habits not listed count as not done.
+
+```json
+{"completed": ["skincare_am", "spf"], "note": "необязательная заметка"}
+```
+
+`200 {"date", "completed": [...], "note", "updated_at"}`.
+
+| Error | Meaning |
+| --- | --- |
+| `400 unknown_habit` | A key is not a habit of the current plan |
+| `400 duplicate_habit` | A key is listed twice |
+| `400 note_too_long` | Note over 500 characters |
+| `409 plan_required` | The user has no ready plan |
+| `409 day_closed` | A later day is already checked in (the time zone moved back, e.g. after a flight west); show "today is already done" |
+
+### `GET /checkins` 🔒
+
+Everything the tracker screen needs. `date` in the response is the user's today.
+
+```json
+{
+  "date": "2026-12-25",
+  "habits": [{"key": "skincare_am", "title": "…", "description": "…", "frequency": "daily_morning"}],
+  "today": {"date": "2026-12-25", "completed": ["skincare_am"], "note": "", "updated_at": "…"},
+  "streak": {"current": 3, "longest": 7},
+  "history": [{"date": "2026-11-26", "completed": 0, "total": 0}, {"date": "2026-12-25", "completed": 1, "total": 3}]
+}
+```
+
+- `today` is `null` until the user checks in today.
+- A day counts towards the streak when at least one habit is done.
+  `current` still includes yesterday's run while today is not over.
+- `history` has exactly 30 days, oldest first, ending with `date`.
+  `total: 0` means no check-in that day.
+- Errors: `409 plan_required`.
 
 Personal responses carry `Cache-Control: no-store`.
