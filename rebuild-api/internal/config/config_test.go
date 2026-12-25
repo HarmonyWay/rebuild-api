@@ -10,15 +10,17 @@ import (
 func setValidEnv(t *testing.T) {
 	t.Helper()
 	for k, v := range map[string]string{
-		"APP_ENV":      EnvDevelopment,
-		"HTTP_ADDR":    "",
-		"WEB_APP_URL":  "http://localhost:5173",
-		"DATABASE_URL": "postgres://localhost/test",
-		"JWT_SECRET":   "0123456789abcdef0123456789abcdef",
-		"TRUST_PROXY":  "",
-		"LOG_LEVEL":    "",
-		"LLM_API_KEY":  "key",
-		"LLM_MODEL":    "kimi-test",
+		"APP_ENV":          EnvDevelopment,
+		"HTTP_ADDR":        "",
+		"WEB_APP_URL":      "http://localhost:5173",
+		"DATABASE_URL":     "postgres://localhost/test",
+		"JWT_SECRET":       "0123456789abcdef0123456789abcdef",
+		"TRUST_PROXY":      "",
+		"LOG_LEVEL":        "",
+		"LLM_API_KEY":      "key",
+		"LLM_MODEL":        "kimi-test",
+		"PLAN_WORKERS":     "",
+		"PLAN_DAILY_LIMIT": "",
 	} {
 		t.Setenv(k, v)
 	}
@@ -178,6 +180,26 @@ func TestLoadFromEnvInvalidValues(t *testing.T) {
 		{"LLM_TEMPERATURE", "3"},
 	} {
 		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			if _, err := loadFromEnv(); err == nil {
+				t.Errorf("expected error for %s=%s", tc.key, tc.value)
+			}
+		})
+	}
+}
+
+func TestLoadPlans(t *testing.T) {
+	setValidEnv(t)
+	cfg, err := loadFromEnv()
+	if err != nil || cfg.Plans.Workers != 3 || cfg.Plans.DailyLimit != 3 {
+		t.Fatalf("defaults: %+v, %v", cfg.Plans, err)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"PLAN_WORKERS", "0"}, {"PLAN_WORKERS", "21"}, {"PLAN_WORKERS", "many"},
+		{"PLAN_DAILY_LIMIT", "0"}, {"PLAN_DAILY_LIMIT", "x"},
+	} {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			setValidEnv(t)
 			t.Setenv(tc.key, tc.value)
 			if _, err := loadFromEnv(); err == nil {
 				t.Errorf("expected error for %s=%s", tc.key, tc.value)

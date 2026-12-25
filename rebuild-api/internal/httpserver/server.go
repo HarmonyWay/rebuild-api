@@ -10,13 +10,17 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/google/uuid"
 
 	"github.com/HarmonyWay/rebuild-api/internal/auth"
+	"github.com/HarmonyWay/rebuild-api/internal/plans"
 )
 
 type Deps struct {
 	Log           *slog.Logger
 	Auth          *auth.Service
+	Questionnaire QuestionnaireStore
+	Plans         *plans.Service
 	PingDB        func(context.Context) error
 	WebAppURL     string
 	SecureCookies bool
@@ -26,12 +30,17 @@ type Deps struct {
 type server struct {
 	log           *slog.Logger
 	auth          *auth.Service
+	questionnaire QuestionnaireStore
+	plans         *plans.Service
 	pingDB        func(context.Context) error
 	secureCookies bool
 }
 
 func NewHandler(d Deps) http.Handler {
-	s := &server{log: d.Log, auth: d.Auth, pingDB: d.PingDB, secureCookies: d.SecureCookies}
+	s := &server{
+		log: d.Log, auth: d.Auth, questionnaire: d.Questionnaire, plans: d.Plans,
+		pingDB: d.PingDB, secureCookies: d.SecureCookies,
+	}
 
 	r := chi.NewRouter()
 	r.Use(s.logRequests, middleware.Recoverer)
@@ -45,6 +54,7 @@ func NewHandler(d Deps) http.Handler {
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/health", s.health)
+		r.Get("/questionnaire/schema", s.questionnaireSchema)
 		r.Post("/auth/logout", s.logout)
 
 		r.Group(func(r chi.Router) {
@@ -56,6 +66,10 @@ func NewHandler(d Deps) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAuth)
 			r.Get("/me", s.me)
+			r.Get("/questionnaire", s.getAnswers)
+			r.Put("/questionnaire", s.saveAnswers)
+			r.Post("/plans/generate", s.generatePlan)
+			r.Get("/plans/current", s.currentPlan)
 		})
 	})
 	return r
@@ -82,4 +96,19 @@ func (s *server) logRequests(next http.Handler) http.Handler {
 			"method", r.Method, "path", r.URL.Path,
 			"status", ww.Status(), "duration_ms", time.Since(start).Milliseconds())
 	})
+}
+
+// currentUser is the user requireAuth let through.
+func currentUser(r *http.Request) uuid.UUID {
+	return r.Context().Value(userIDKey{}).(uuid.UUID)
+}
+
+func (s *server) internalError(w http.ResponseWriter, r *http.Request, err error) {
+	s.log.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "error", err)
+	writeError(w, http.StatusInternalServerError, "internal_error")
+}
+
+// noStore keeps personal responses out of browser and proxy caches.
+func noStore(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
 }

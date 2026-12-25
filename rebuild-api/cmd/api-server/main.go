@@ -15,7 +15,11 @@ import (
 	"github.com/HarmonyWay/rebuild-api/internal/config"
 	"github.com/HarmonyWay/rebuild-api/internal/db"
 	"github.com/HarmonyWay/rebuild-api/internal/httpserver"
+	"github.com/HarmonyWay/rebuild-api/internal/jobs"
+	"github.com/HarmonyWay/rebuild-api/internal/llm"
 	"github.com/HarmonyWay/rebuild-api/internal/logger"
+	"github.com/HarmonyWay/rebuild-api/internal/plans"
+	"github.com/HarmonyWay/rebuild-api/internal/questionnaire"
 	"github.com/HarmonyWay/rebuild-api/internal/sessions"
 	"github.com/HarmonyWay/rebuild-api/internal/users"
 )
@@ -58,11 +62,30 @@ func run() error {
 		return err
 	}
 
+	llmClient := llm.NewOpenAICompatClient(cfg.LLM.BaseURL, cfg.LLM.APIKey, cfg.LLM.Model, cfg.LLM.Timeout)
+	generator := llm.NewPlanGenerator(llmClient, log, cfg.LLM.Model,
+		cfg.LLM.Temperature, cfg.LLM.MaxOutputTokens, cfg.LLM.MaxRetries)
+	planRepo := plans.NewRepository(pool)
+	answers := questionnaire.NewRepository(pool)
+	workers := jobs.NewPlanWorkers(planRepo, generator, log, cfg.Plans.Workers)
+	planService := plans.NewService(planRepo, answers, cfg.Plans.DailyLimit, workers.Wake)
+
+	// Workers stop after the HTTP server, so no plan is queued after they leave.
+	workerCtx, stopWorkers := context.WithCancel(context.Background())
+	defer stopWorkers()
+	workersDone := make(chan struct{})
+	go func() {
+		defer close(workersDone)
+		workers.Run(workerCtx)
+	}()
+
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpserver.NewHandler(httpserver.Deps{
 			Log:           log,
 			Auth:          authService,
+			Questionnaire: answers,
+			Plans:         planService,
 			PingDB:        pool.Ping,
 			WebAppURL:     cfg.WebAppURL,
 			SecureCookies: !cfg.IsDevelopment(),
@@ -81,6 +104,8 @@ func run() error {
 
 	select {
 	case err := <-serveErr:
+		stopWorkers()
+		<-workersDone
 		return fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 	}
@@ -88,8 +113,12 @@ func run() error {
 	log.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("shutdown: %w", err)
+	shutdownErr := srv.Shutdown(shutdownCtx)
+	// Interrupted plans go back to the queue for the next start.
+	stopWorkers()
+	<-workersDone
+	if shutdownErr != nil && !errors.Is(shutdownErr, http.ErrServerClosed) {
+		return fmt.Errorf("shutdown: %w", shutdownErr)
 	}
 	return nil
 }

@@ -157,6 +157,15 @@ func blockedIngredientReasons(texts map[string]string, blocked []string) []strin
 	return reasons
 }
 
+// russianEndings are tried in order, so longer endings come first. They cover
+// noun and adjective cases: "салициловой кислотой", "ретиноидов".
+var russianEndings = []string{
+	"овыми", "овому", "овая", "овую", "овой", "овое", "овые", "овых", "овым", "овом",
+	"ыми", "ими", "ого", "его", "ому", "ему", "ами", "ями", "ой", "ей", "ая", "яя", "ую", "юю",
+	"ое", "ее", "ые", "ие", "ых", "их", "ым", "им", "ый", "ий", "ов", "ев", "ом", "ем",
+	"а", "я", "у", "ю", "ы", "и", "е",
+}
+
 // ingredientWords normalizes common Russian case endings, without attempting
 // synonym or translation matching. Match whole tokens to avoid substring hits.
 func ingredientWords(text string) []string {
@@ -164,7 +173,7 @@ func ingredientWords(text string) []string {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 	})
 	for i, word := range words {
-		for _, ending := range []string{"овая", "овую", "овой", "овое", "овые", "овых", "овыми", "овому", "овым", "овом", "ами", "ями", "ом", "ем", "а", "я", "у", "ю", "ы", "и", "е"} {
+		for _, ending := range russianEndings {
 			stem := strings.TrimSuffix(word, ending)
 			if stem != word && utf8.RuneCountInString(stem) >= 4 {
 				words[i] = stem

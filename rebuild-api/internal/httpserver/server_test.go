@@ -14,6 +14,9 @@ import (
 
 	"github.com/HarmonyWay/rebuild-api/internal/auth"
 	"github.com/HarmonyWay/rebuild-api/internal/auth/authtest"
+	"github.com/HarmonyWay/rebuild-api/internal/plans"
+	"github.com/HarmonyWay/rebuild-api/internal/plans/planstest"
+	"github.com/HarmonyWay/rebuild-api/internal/questionnaire/qtest"
 )
 
 const testSecret = "0123456789abcdef0123456789abcdef"
@@ -25,18 +28,35 @@ func newTestHandler(t *testing.T) (http.Handler, *authtest.Users) {
 
 func newTestHandlerWith(t *testing.T, sessionStore auth.SessionStore) (http.Handler, *authtest.Users) {
 	t.Helper()
-	userStore := authtest.NewUsers()
-	service, err := auth.NewService(userStore, sessionStore, auth.NewTokens(testSecret))
+	env := newEnv(t, sessionStore)
+	return env.h, env.users
+}
+
+// testEnv is a handler over in-memory stores.
+type testEnv struct {
+	h       http.Handler
+	users   *authtest.Users
+	plans   *planstest.Store
+	answers *qtest.Store
+}
+
+func newEnv(t *testing.T, sessionStore auth.SessionStore) testEnv {
+	t.Helper()
+	env := testEnv{users: authtest.NewUsers(), plans: planstest.New(), answers: qtest.NewStore()}
+	service, err := auth.NewService(env.users, sessionStore, auth.NewTokens(testSecret))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(Deps{
+	env.h = NewHandler(Deps{
 		Log:           slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Auth:          service,
+		Questionnaire: env.answers,
+		Plans:         plans.NewService(env.plans, env.answers, 3, nil),
 		PingDB:        func(context.Context) error { return nil },
 		WebAppURL:     "http://localhost:5173",
 		SecureCookies: true,
-	}), userStore
+	})
+	return env
 }
 
 func do(h http.Handler, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
