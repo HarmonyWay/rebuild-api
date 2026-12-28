@@ -1,4 +1,4 @@
-﻿# Rebuild Web
+# Rebuild Web
 
 Adaptive Editorial Prime prototype. `/` is the Fashion + Cobalt interactive guest cover; `/plan` is a free example plan. Authentication fields do not send or store credentials. Checkout and backend integration are not connected.
 
@@ -6,12 +6,12 @@ Adaptive Editorial Prime prototype. `/` is the Fashion + Cobalt interactive gues
 
 Use Node 24 and npm. From this directory:
 
-- `npm.cmd ci` installs locked dependencies (use `npm` on other platforms).
-- `npm.cmd run dev` starts the local Vite server.
-- `npm.cmd run build` checks TypeScript and creates `dist`.
-- `npm.cmd run lint` runs ESLint accessibility/hooks checks and TypeScript.
-- `npm.cmd run format:check` checks formatting.
-- `npm.cmd run test:e2e` runs Playwright. First run: `npx.cmd playwright install chromium`.
+- `npm ci` installs locked dependencies.
+- `npm run dev` starts the local Vite server.
+- `npm run build` checks TypeScript and creates `dist`.
+- `npm run lint` runs ESLint accessibility/hooks checks and TypeScript.
+- `npm run format:check` checks formatting.
+- `npm run test:e2e` runs Playwright. First run: `npx playwright install chromium`.
 
 Production hosting must fall back to index.html for client routes, including /plan.
 

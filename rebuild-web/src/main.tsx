@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React, { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { PlanPage } from "./features/plan/PlanPage";
 import "@fontsource/inter/400.css";
@@ -16,6 +16,13 @@ import {
   useLocation,
 } from "react-router-dom";
 import { Landing } from "./Landing";
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) window.scrollTo(0, 0);
+  }, [pathname, hash]);
+  return null;
+}
 function PlanState() {
   const state = new URLSearchParams(useLocation().search).get("state");
   if (state && state !== "ready")
@@ -39,6 +46,7 @@ function PlanState() {
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
+      <ScrollToTop />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/plan" element={<PlanState />} />

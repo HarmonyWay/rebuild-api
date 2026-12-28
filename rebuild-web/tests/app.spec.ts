@@ -1,4 +1,50 @@
-﻿import { test, expect } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+for (const width of [390, 1440])
+  for (const path of ["/", "/plan"])
+    test(`dialog is centered ${width} ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await page
+        .getByRole("button", {
+          name: path === "/" ? "Войти" : "Открыть полный план",
+          exact: true,
+        })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await expect
+        .poll(async () => {
+          const box = await dialog.boundingBox();
+          if (!box) return Infinity;
+          return Math.max(
+            Math.abs(box.x + box.width / 2 - width / 2),
+            Math.abs(box.y + box.height / 2 - 450),
+          );
+        })
+        .toBeLessThanOrEqual(1);
+    });
+
+test("page navigation resets scroll and recommendation links keep their target", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Посмотреть весь пример →" }).click();
+  await expect(page).toHaveURL(/\/plan$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.locator("footer .logo").click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole("button", { name: /Стрижка/ }).click();
+  await page.getByRole("link", { name: /Посмотреть пример плана/ }).click();
+  await expect(page).toHaveURL(/#hair-recommendation$/);
+  await expect
+    .poll(async () => {
+      const box = await page.locator("#hair-recommendation").boundingBox();
+      return box ? Math.abs(box.y) : Infinity;
+    })
+    .toBeLessThan(100);
+});
+
 for (const width of [320, 390, 768, 1440, 1920])
   for (const path of ["/", "/plan"])
     test(`layout ${width} ${path}`, async ({ page }) => {

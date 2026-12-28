@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 :root {
   --paper: #eae5dc;
   --ink: #171714;
@@ -252,6 +252,7 @@ footer {
   color: var(--muted);
 }
 dialog {
+  margin: auto;
   border: 1px solid var(--border);
   background: var(--paper);
   color: var(--ink);
