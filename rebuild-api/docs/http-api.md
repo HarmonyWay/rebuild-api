@@ -144,7 +144,9 @@ Generation usually takes 20–60 seconds.
 ## Habit check-ins
 
 Habits come from the user's latest **ready** plan; a newer plan still
-generating does not take them away. Open to every user with a plan for now
+generating does not take them away. A day is pinned to the plan of its first
+check-in: a plan that becomes ready later that day takes over tomorrow, so
+`habits` and `today.completed` in `GET /checkins` always belong to one plan. Open to every user with a plan for now
 (later: subscribers only, answered with `403 subscription_required`).
 
 Days are the user's local days, from their stored time zone (see

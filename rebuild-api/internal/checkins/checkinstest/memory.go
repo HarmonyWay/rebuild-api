@@ -28,10 +28,14 @@ func New() *Store { return &Store{days: map[key]checkins.Checkin{}} }
 func (s *Store) Upsert(_ context.Context, c checkins.Checkin) (checkins.Checkin, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.put(c), nil
+}
+
+func (s *Store) put(c checkins.Checkin) checkins.Checkin {
 	c.Habits = maps.Clone(c.Habits)
 	c.UpdatedAt = time.Now()
 	s.days[key{c.UserID, c.Date}] = c
-	return c, nil
+	return c
 }
 
 func (s *Store) Between(_ context.Context, userID uuid.UUID, from, to time.Time) ([]checkins.Checkin, error) {
@@ -60,22 +64,23 @@ func (s *Store) ActiveDates(_ context.Context, userID uuid.UUID, to time.Time) (
 	return out, nil
 }
 
-func (s *Store) LastDate(_ context.Context, userID uuid.UUID) (time.Time, error) {
+func (s *Store) Save(_ context.Context, c checkins.Checkin) (checkins.Checkin, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var last time.Time
 	for k := range s.days {
-		if k.user == userID && k.date.After(last) {
-			last = k.date
+		if k.user == c.UserID && k.date.After(c.Date) {
+			return checkins.Checkin{}, checkins.ErrDayClosed
 		}
 	}
-	if last.IsZero() {
-		return time.Time{}, checkins.ErrNotFound
-	}
-	return last, nil
+	return s.put(c), nil
 }
 
 // Put stores a check-in directly, bypassing the "only today" rule, to build history.
 func (s *Store) Put(userID uuid.UUID, date time.Time, habits map[string]bool) {
-	s.Upsert(context.Background(), checkins.Checkin{UserID: userID, Date: date, Habits: habits})
+	s.PutPlan(userID, uuid.Nil, date, habits)
+}
+
+// PutPlan is Put for a check-in against a given plan.
+func (s *Store) PutPlan(userID, planID uuid.UUID, date time.Time, habits map[string]bool) {
+	s.Upsert(context.Background(), checkins.Checkin{UserID: userID, PlanID: planID, Date: date, Habits: habits})
 }

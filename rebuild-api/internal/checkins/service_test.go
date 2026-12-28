@@ -19,8 +19,14 @@ import (
 // readyPlan gives the user a generated plan with habits a, b and c.
 func readyPlan(t *testing.T, store *planstest.Store, user uuid.UUID) plans.Plan {
 	t.Helper()
+	return readyPlanWith(t, store, user, "a", "b", "c")
+}
+
+// readyPlanWith gives the user a generated plan with the given three habits.
+func readyPlanWith(t *testing.T, store *planstest.Store, user uuid.UUID, keys ...string) plans.Plan {
+	t.Helper()
 	ctx := context.Background()
-	p, err := store.Create(ctx, user, uuid.New(), plans.Blueprint{HabitKeys: []string{"a", "b", "c"}})
+	p, err := store.Create(ctx, user, uuid.New(), plans.Blueprint{HabitKeys: keys})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,5 +166,45 @@ func TestTimezoneSwitchCannotReopenEarlierDay(t *testing.T) {
 	store2.Put(user, todayDate.AddDate(0, 0, -1), map[string]bool{"a": true})
 	if _, err := s.CheckIn(ctx, user, checkins.Input{Completed: []string{"b"}}); err != nil {
 		t.Fatalf("re-check-in today: %v", err)
+	}
+}
+
+// A plan that becomes ready after today's check-in takes over tomorrow:
+// today the habits and the marks stay from the same plan.
+func TestPlanPinnedForTheDay(t *testing.T) {
+	ctx := context.Background()
+	userStore, user := newUser(t)
+	planStore, store := planstest.New(), checkinstest.New()
+	s := checkins.NewService(store, planStore, userStore)
+	first := readyPlan(t, planStore, user)
+
+	todayDate, _ := checkins.ParseDate(today())
+	store.PutPlan(user, first.ID, todayDate.AddDate(0, 0, -1), map[string]bool{"a": true, "b": false, "c": false})
+	if _, err := s.CheckIn(ctx, user, checkins.Input{Completed: []string{"a"}}); err != nil {
+		t.Fatal(err)
+	}
+	readyPlanWith(t, planStore, user, "x", "y", "z") // regenerated the same day
+
+	o, err := s.Overview(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Habits[0].Key != "a" || o.Today == nil || o.Today.PlanID != first.ID {
+		t.Fatalf("today must stay on the first plan: habits %+v, today %+v", o.Habits, o.Today)
+	}
+	// Sending back what the overview shows still works.
+	if _, err := s.CheckIn(ctx, user, checkins.Input{Completed: []string{"a", "b"}}); err != nil {
+		t.Fatalf("re-check-in with today's habits: %v", err)
+	}
+	if _, err := s.CheckIn(ctx, user, checkins.Input{Completed: []string{"x"}}); !errors.Is(err, checkins.ErrUnknownHabit) {
+		t.Fatalf("new plan's habit today: err = %v, want ErrUnknownHabit", err)
+	}
+
+	// Without a check-in today, the newest plan is used.
+	other := checkinstest.New()
+	s = checkins.NewService(other, planStore, userStore)
+	other.PutPlan(user, first.ID, todayDate.AddDate(0, 0, -1), map[string]bool{"a": true})
+	if o, err := s.Overview(ctx, user); err != nil || o.Habits[0].Key != "x" || o.Today != nil {
+		t.Fatalf("new day: habits %+v, today %+v, err %v", o.Habits, o.Today, err)
 	}
 }

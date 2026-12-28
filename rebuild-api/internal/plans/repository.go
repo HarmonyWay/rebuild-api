@@ -159,6 +159,13 @@ func (r *Repository) LatestReady(ctx context.Context, userID uuid.UUID) (Plan, e
 		 ORDER BY created_at DESC LIMIT 1`, userID))
 }
 
+// ReadyByID returns the user's generated plan with this id; ErrNotFound if
+// there is none, it belongs to someone else or is not ready.
+func (r *Repository) ReadyByID(ctx context.Context, userID, id uuid.UUID) (Plan, error) {
+	return scanPlan(r.pool.QueryRow(ctx,
+		`SELECT `+planColumns+` FROM plans WHERE id = $1 AND user_id = $2 AND status = 'ready'`, id, userID))
+}
+
 // CountSince counts the user's plans created after since, except failed ones:
 // a failure is our problem and should not use up the user's limit.
 func (r *Repository) CountSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {

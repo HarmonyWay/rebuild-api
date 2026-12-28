@@ -31,14 +31,16 @@ var (
 )
 
 type Store interface {
-	Upsert(ctx context.Context, c Checkin) (Checkin, error)
+	// Save stores today's check-in atomically; ErrDayClosed if a later day
+	// is already checked in.
+	Save(ctx context.Context, c Checkin) (Checkin, error)
 	Between(ctx context.Context, userID uuid.UUID, from, to time.Time) ([]Checkin, error)
 	ActiveDates(ctx context.Context, userID uuid.UUID, to time.Time) ([]time.Time, error)
-	LastDate(ctx context.Context, userID uuid.UUID) (time.Time, error)
 }
 
 type PlanSource interface {
 	LatestReady(ctx context.Context, userID uuid.UUID) (plans.Plan, error)
+	ReadyByID(ctx context.Context, userID, id uuid.UUID) (plans.Plan, error)
 }
 
 type UserSource interface {
@@ -69,16 +71,14 @@ func (s *Service) CheckIn(ctx context.Context, userID uuid.UUID, in Input) (Chec
 	if err != nil {
 		return Checkin{}, err
 	}
-	switch last, err := s.store.LastDate(ctx, userID); {
-	case err == nil && last.After(date):
-		return Checkin{}, ErrDayClosed
-	case err != nil && !errors.Is(err, ErrNotFound):
-		return Checkin{}, err
-	}
 	if utf8.RuneCountInString(in.Note) > maxNoteRunes {
 		return Checkin{}, ErrNoteTooLong
 	}
-	plan, err := s.trackedPlan(ctx, userID)
+	existing, err := s.checkinOn(ctx, userID, date)
+	if err != nil {
+		return Checkin{}, err
+	}
+	plan, err := s.trackedPlan(ctx, userID, existing)
 	if err != nil {
 		return Checkin{}, err
 	}
@@ -96,7 +96,7 @@ func (s *Service) CheckIn(ctx context.Context, userID uuid.UUID, in Input) (Chec
 		}
 		habits[key] = true
 	}
-	return s.store.Upsert(ctx, Checkin{UserID: userID, PlanID: plan.ID, Date: date, Habits: habits, Note: in.Note})
+	return s.store.Save(ctx, Checkin{UserID: userID, PlanID: plan.ID, Date: date, Habits: habits, Note: in.Note})
 }
 
 // Overview is what the habit tracker screen shows.
@@ -125,13 +125,16 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID) (Overview, err
 	if err != nil {
 		return Overview{}, err
 	}
-	plan, err := s.trackedPlan(ctx, userID)
+	from := today.AddDate(0, 0, -(HistoryDays - 1))
+	recent, err := s.store.Between(ctx, userID, from, today)
 	if err != nil {
 		return Overview{}, err
 	}
-
-	from := today.AddDate(0, 0, -(HistoryDays - 1))
-	recent, err := s.store.Between(ctx, userID, from, today)
+	var todays *Checkin
+	if n := len(recent); n > 0 && recent[n-1].Date.Equal(today) {
+		todays = &recent[n-1]
+	}
+	plan, err := s.trackedPlan(ctx, userID, todays)
 	if err != nil {
 		return Overview{}, err
 	}
@@ -152,9 +155,7 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID) (Overview, err
 		}
 		o.History = append(o.History, day)
 	}
-	if c, ok := byDate[today]; ok {
-		o.Today = &c
-	}
+	o.Today = todays
 	o.Current, o.Longest = streaks(active, today)
 	return o, nil
 }
@@ -192,9 +193,29 @@ func (s *Service) today(ctx context.Context, userID uuid.UUID) (time.Time, error
 	return LocalDate(s.now(), loc), nil
 }
 
-// trackedPlan returns the plan whose habits the user tracks.
-func (s *Service) trackedPlan(ctx context.Context, userID uuid.UUID) (plans.Plan, error) {
-	plan, err := s.plans.LatestReady(ctx, userID)
+// checkinOn returns the user's check-in on date, or nil.
+func (s *Service) checkinOn(ctx context.Context, userID uuid.UUID, date time.Time) (*Checkin, error) {
+	found, err := s.store.Between(ctx, userID, date, date)
+	if err != nil || len(found) == 0 {
+		return nil, err
+	}
+	return &found[0], nil
+}
+
+// trackedPlan returns the plan whose habits the user tracks today. A day is
+// pinned to the plan of its first check-in: a plan that becomes ready later
+// that day takes over tomorrow, so today's habits and marks always match.
+func (s *Service) trackedPlan(ctx context.Context, userID uuid.UUID, today *Checkin) (plans.Plan, error) {
+	var (
+		plan plans.Plan
+		err  error
+	)
+	if today != nil {
+		plan, err = s.plans.ReadyByID(ctx, userID, today.PlanID)
+	}
+	if today == nil || errors.Is(err, plans.ErrNotFound) {
+		plan, err = s.plans.LatestReady(ctx, userID)
+	}
 	if errors.Is(err, plans.ErrNotFound) {
 		return plans.Plan{}, ErrPlanRequired
 	}

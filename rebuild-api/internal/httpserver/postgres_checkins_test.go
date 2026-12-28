@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -77,11 +78,11 @@ func TestPostgresCheckins(t *testing.T) {
 	if got := o.History[len(o.History)-3]; !got.Date.Equal(todayDate.AddDate(0, 0, -2)) || got.Completed != 1 || got.Total != 1 {
 		t.Fatalf("history: %+v", got)
 	}
-	if last, err := repo.LastDate(ctx, user); err != nil || !last.Equal(todayDate) {
-		t.Fatalf("LastDate() = %v, %v; want today", last, err)
+	if got, err := planRepo.ReadyByID(ctx, user, p.ID); err != nil || got.ID != p.ID {
+		t.Fatalf("ReadyByID() = %v, %v", got.ID, err)
 	}
-	if _, err := repo.LastDate(ctx, uuid.New()); !errors.Is(err, checkins.ErrNotFound) {
-		t.Fatalf("LastDate(no check-ins) = %v, want ErrNotFound", err)
+	if _, err := planRepo.ReadyByID(ctx, uuid.New(), p.ID); !errors.Is(err, plans.ErrNotFound) {
+		t.Fatalf("ReadyByID(other user) = %v, want ErrNotFound", err)
 	}
 	var rows int
 	pool.QueryRow(ctx, `SELECT count(*) FROM checkins WHERE user_id = $1`, user).Scan(&rows)
@@ -114,5 +115,73 @@ func TestPostgresUserTimezone(t *testing.T) {
 	}
 	if err := repo.SetTimezone(ctx, uuid.New(), "Asia/Almaty"); !errors.Is(err, users.ErrNotFound) {
 		t.Fatalf("unknown user: %v", err)
+	}
+}
+
+// The race from review: a slow request for an earlier day must not be saved
+// after a later day was checked in.
+func TestPostgresCheckinDayClosedRace(t *testing.T) {
+	pool := testDB(t)
+	ctx := context.Background()
+	user := testUser(t, pool)
+	resp, err := questionnaire.NewRepository(pool).Save(ctx, user, qtest.Valid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bp := plans.BuildBlueprint(qtest.Valid())
+	insertReadyPlan(t, pool, user, resp.ID, bp)
+	plan, err := plans.NewRepository(pool).LatestReady(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := checkins.NewRepository(pool)
+	day := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	checkin := func(d time.Time) checkins.Checkin {
+		return checkins.Checkin{UserID: user, PlanID: plan.ID, Date: d, Habits: map[string]bool{bp.HabitKeys[0]: true}}
+	}
+
+	// The request for the next day holds the user's lock, mid-save.
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, user); err != nil {
+		t.Fatal(err)
+	}
+
+	// The request for the earlier day arrives and must wait.
+	done := make(chan error, 1)
+	go func() {
+		_, err := repo.Save(ctx, checkin(day))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("earlier day did not wait: err = %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	next, _ := json.Marshal(map[string]bool{bp.HabitKeys[0]: true})
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO checkins (user_id, plan_id, checkin_date, completed_habits, completed_count)
+		 VALUES ($1, $2, $3, $4, 1)`, user, plan.ID, day.AddDate(0, 0, 1), next); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, checkins.ErrDayClosed) {
+		t.Fatalf("earlier day: err = %v, want ErrDayClosed", err)
+	}
+	var n int
+	pool.QueryRow(ctx, `SELECT count(*) FROM checkins WHERE user_id = $1`, user).Scan(&n)
+	if n != 1 {
+		t.Fatalf("%d check-ins, want only the later day", n)
+	}
+
+	// The same day can still be saved again.
+	if _, err := repo.Save(ctx, checkin(day.AddDate(0, 0, 1))); err != nil {
+		t.Fatalf("same day again: %v", err)
 	}
 }
