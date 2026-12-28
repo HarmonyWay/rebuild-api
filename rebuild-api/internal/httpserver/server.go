@@ -14,6 +14,7 @@ import (
 
 	"github.com/HarmonyWay/rebuild-api/internal/auth"
 	"github.com/HarmonyWay/rebuild-api/internal/checkins"
+	"github.com/HarmonyWay/rebuild-api/internal/metrics"
 	"github.com/HarmonyWay/rebuild-api/internal/plans"
 )
 
@@ -23,6 +24,9 @@ type Deps struct {
 	Questionnaire QuestionnaireStore
 	Plans         *plans.Service
 	Checkins      *checkins.Service
+	Metrics       *metrics.Service
+	// AdminUserIDs may open /admin endpoints.
+	AdminUserIDs  []uuid.UUID
 	PingDB        func(context.Context) error
 	WebAppURL     string
 	SecureCookies bool
@@ -35,6 +39,8 @@ type server struct {
 	questionnaire QuestionnaireStore
 	plans         *plans.Service
 	checkins      *checkins.Service
+	metrics       *metrics.Service
+	adminUserIDs  []uuid.UUID
 	pingDB        func(context.Context) error
 	secureCookies bool
 }
@@ -42,6 +48,7 @@ type server struct {
 func NewHandler(d Deps) http.Handler {
 	s := &server{
 		log: d.Log, auth: d.Auth, questionnaire: d.Questionnaire, plans: d.Plans, checkins: d.Checkins,
+		metrics: d.Metrics, adminUserIDs: d.AdminUserIDs,
 		pingDB: d.PingDB, secureCookies: d.SecureCookies,
 	}
 
@@ -76,6 +83,11 @@ func NewHandler(d Deps) http.Handler {
 			r.Get("/plans/current", s.currentPlan)
 			r.Get("/checkins", s.checkinOverview)
 			r.Put("/checkins/today", s.checkIn)
+
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireAdmin)
+				r.Get("/admin/metrics", s.adminMetrics)
+			})
 		})
 	})
 	return r

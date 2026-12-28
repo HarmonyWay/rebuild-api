@@ -192,4 +192,47 @@ Everything the tracker screen needs. `date` in the response is the user's today.
   `total: 0` means no check-in that day.
 - Errors: `409 plan_required`.
 
+## Admin metrics
+
+### `GET /admin/metrics?from=YYYY-MM-DD&to=YYYY-MM-DD` 🔒 admin
+
+Funnel and retention of users who registered on the UTC dates `from`..`to`
+(inclusive, at most 366 days; the last 8 weeks by default). Only accounts
+whose ids are in `ADMIN_USER_IDS` may open it (`403 forbidden` otherwise);
+accounts matching `METRICS_EXCLUDE` are left out.
+
+```json
+{
+  "from": "2026-11-02", "to": "2026-12-27",
+  "funnel": {
+    "registered": 120,
+    "questionnaire": {"users": 90, "rate": 0.75},
+    "plan_ready":    {"users": 80, "rate": 0.667},
+    "first_checkin": {"users": 50, "rate": 0.417},
+    "active_day7":   {"eligible": 70, "users": 21, "rate": 0.3},
+    "paid": null
+  },
+  "cohorts": [
+    {"week": "2026-11-02", "users": 30,
+     "plan_ready": {"users": 22, "rate": 0.733}, "first_checkin": {"users": 15, "rate": 0.5},
+     "week1": {"eligible": 30, "users": 9, "rate": 0.3},
+     "week2": {"eligible": 30, "users": 6, "rate": 0.2},
+     "week4": {"eligible": 0, "users": 0, "rate": null}}
+  ],
+  "generation": {"ready": 85, "failed": 3, "in_progress": 1, "failure_rate": 0.034, "median_seconds": 41.5}
+}
+```
+
+- Rates are shares from 0 to 1, of `registered` (funnel) or of the cohort.
+- Days count from registration in the user's time zone; day 0 is the
+  registration day. A user is **active** on a day with at least one habit done.
+- Retention windows: `week1` (= `active_day7`) days 7–13, `week2` 14–20,
+  `week4` 28–34. Only users for whom the window is over count (`eligible`);
+  `rate: null` means the cohort is too young yet, not 0%.
+- Cohorts are registration weeks, Monday to Sunday, oldest first.
+- `generation` covers plans created in the period; `failure_rate` is failed
+  of finished, `median_seconds` the median generation time of ready plans.
+- `paid` stays `null` until payments exist.
+- Errors: `400 invalid_date`, `400 invalid_range`, `401`, `403 forbidden`.
+
 Personal responses carry `Cache-Control: no-store`.

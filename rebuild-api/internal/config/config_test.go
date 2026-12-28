@@ -21,6 +21,8 @@ func setValidEnv(t *testing.T) {
 		"LLM_MODEL":        "kimi-test",
 		"PLAN_WORKERS":     "",
 		"PLAN_DAILY_LIMIT": "",
+		"ADMIN_USER_IDS":   "",
+		"METRICS_EXCLUDE":  "",
 	} {
 		t.Setenv(k, v)
 	}
@@ -205,5 +207,32 @@ func TestLoadPlans(t *testing.T) {
 				t.Errorf("expected error for %s=%s", tc.key, tc.value)
 			}
 		})
+	}
+}
+
+func TestLoadEmailLists(t *testing.T) {
+	setValidEnv(t)
+	t.Setenv("ADMIN_USER_IDS", " 0E7F3B5A-1C2D-4E5F-8A9B-0C1D2E3F4A5B, ,")
+	t.Setenv("METRICS_EXCLUDE", "me@gmail.com,@Example.COM")
+	c, err := loadFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.AdminUserIDs) != 1 || c.AdminUserIDs[0].String() != "0e7f3b5a-1c2d-4e5f-8a9b-0c1d2e3f4a5b" {
+		t.Errorf("AdminUserIDs = %v", c.AdminUserIDs)
+	}
+	if strings.Join(c.MetricsExclude, "|") != "me@gmail.com|@example.com" {
+		t.Errorf("MetricsExclude = %q", c.MetricsExclude)
+	}
+
+	for key, value := range map[string]string{
+		"ADMIN_USER_IDS":  "karim@example.com", // emails are not accepted
+		"METRICS_EXCLUDE": "example.com",       // neither an address nor @domain
+	} {
+		setValidEnv(t)
+		t.Setenv(key, value)
+		if _, err := loadFromEnv(); err == nil || !strings.Contains(err.Error(), key) {
+			t.Errorf("%s=%q: err = %v", key, value, err)
+		}
 	}
 }
