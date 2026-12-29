@@ -41,6 +41,14 @@ type testEnv struct {
 	plans    *planstest.Store
 	answers  *qtest.Store
 	checkins *checkinstest.Store
+	deps     Deps
+}
+
+// withAdmins is the same handler, over the same stores, with these admins.
+func (env testEnv) withAdmins(ids ...uuid.UUID) http.Handler {
+	d := env.deps
+	d.AdminUserIDs = ids
+	return NewHandler(d)
 }
 
 func newEnv(t *testing.T, sessionStore auth.SessionStore) testEnv {
@@ -53,7 +61,7 @@ func newEnv(t *testing.T, sessionStore auth.SessionStore) testEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env.h = NewHandler(Deps{
+	env.deps = Deps{
 		Log:           slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Auth:          service,
 		Questionnaire: env.answers,
@@ -62,7 +70,8 @@ func newEnv(t *testing.T, sessionStore auth.SessionStore) testEnv {
 		PingDB:        func(context.Context) error { return nil },
 		WebAppURL:     "http://localhost:5173",
 		SecureCookies: true,
-	})
+	}
+	env.h = NewHandler(env.deps)
 	return env
 }
 

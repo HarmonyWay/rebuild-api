@@ -19,6 +19,7 @@ import (
 	"github.com/HarmonyWay/rebuild-api/internal/jobs"
 	"github.com/HarmonyWay/rebuild-api/internal/llm"
 	"github.com/HarmonyWay/rebuild-api/internal/logger"
+	"github.com/HarmonyWay/rebuild-api/internal/metrics"
 	"github.com/HarmonyWay/rebuild-api/internal/plans"
 	"github.com/HarmonyWay/rebuild-api/internal/questionnaire"
 	"github.com/HarmonyWay/rebuild-api/internal/sessions"
@@ -89,6 +90,8 @@ func run() error {
 			Questionnaire: answers,
 			Plans:         planService,
 			Checkins:      checkins.NewService(checkins.NewRepository(pool), planRepo, userRepo),
+			Metrics:       metrics.NewService(metrics.NewRepository(pool), metrics.NewExclusions(cfg.MetricsExclude)),
+			AdminUserIDs:  cfg.AdminUserIDs,
 			PingDB:        pool.Ping,
 			WebAppURL:     cfg.WebAppURL,
 			SecureCookies: !cfg.IsDevelopment(),

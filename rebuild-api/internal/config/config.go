@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 )
 
@@ -34,6 +36,14 @@ type Config struct {
 	TrustProxy bool
 	LLM        LLMConfig
 	Plans      PlansConfig
+	// AdminUserIDs may open the admin endpoints (the metrics report). IDs,
+	// not emails: signup does not verify email ownership, so anyone could
+	// register an admin's address first; an ID exists only once the real
+	// person has an account. Find it in GET /api/v1/me.
+	AdminUserIDs []uuid.UUID
+	// MetricsExclude are addresses ("me@x.com") and domains ("@example.com")
+	// left out of the metrics report: the team's own and test accounts.
+	MetricsExclude []string
 }
 
 // PlansConfig controls plan generation.
@@ -126,7 +136,34 @@ func loadFromEnv() (Config, error) {
 		errs = append(errs, errors.New("PLAN_DAILY_LIMIT must be at least 1"))
 	}
 
+	for _, s := range emailList("ADMIN_USER_IDS") {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("ADMIN_USER_IDS: %q is not a user id", s))
+			continue
+		}
+		c.AdminUserIDs = append(c.AdminUserIDs, id)
+	}
+	c.MetricsExclude = emailList("METRICS_EXCLUDE")
+	for _, e := range c.MetricsExclude {
+		if !strings.Contains(e, "@") || strings.Count(e, "@") > 1 {
+			errs = append(errs, fmt.Errorf("METRICS_EXCLUDE: %q is neither an address nor an @domain", e))
+		}
+	}
+
 	return c, errors.Join(errs...)
+}
+
+// emailList reads a comma-separated list, trimmed and in lower case like
+// stored emails and UUIDs.
+func emailList(key string) []string {
+	var out []string
+	for s := range strings.SplitSeq(os.Getenv(key), ",") {
+		if s = strings.ToLower(strings.TrimSpace(s)); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func loadLLM() (LLMConfig, []error) {
