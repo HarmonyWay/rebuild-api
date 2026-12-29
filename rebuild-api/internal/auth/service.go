@@ -38,9 +38,10 @@ var (
 )
 
 type UserStore interface {
-	Create(ctx context.Context, email, passwordHash string) (users.User, error)
+	Create(ctx context.Context, email, passwordHash, timezone string) (users.User, error)
 	ByEmail(ctx context.Context, email string) (users.User, error)
 	ByID(ctx context.Context, id uuid.UUID) (users.User, error)
+	SetTimezone(ctx context.Context, id uuid.UUID, timezone string) error
 }
 
 type SessionStore interface {
@@ -81,7 +82,9 @@ func NewService(userStore UserStore, sessionStore SessionStore, tokens *Tokens) 
 	}, nil
 }
 
-func (s *Service) Register(ctx context.Context, email, password string) (users.User, error) {
+// Register creates an account. timezone is the browser's IANA zone; an empty
+// or unknown one falls back to users.DefaultTimezone rather than failing signup.
+func (s *Service) Register(ctx context.Context, email, password, timezone string) (users.User, error) {
 	email, err := normalizeEmail(email)
 	if err != nil {
 		return users.User{}, err
@@ -93,10 +96,15 @@ func (s *Service) Register(ctx context.Context, email, password string) (users.U
 	if err != nil {
 		return users.User{}, fmt.Errorf("hash password: %w", err)
 	}
-	return s.users.Create(ctx, email, string(hash))
+	if !users.ValidTimezone(timezone) {
+		timezone = users.DefaultTimezone
+	}
+	return s.users.Create(ctx, email, string(hash), timezone)
 }
 
-func (s *Service) Login(ctx context.Context, email, password string) (users.User, error) {
+// Login checks the credentials. A valid timezone different from the stored
+// one updates it, so moving or travelling is picked up; an unknown one is ignored.
+func (s *Service) Login(ctx context.Context, email, password, timezone string) (users.User, error) {
 	email, err := normalizeEmail(email)
 	if err != nil {
 		return users.User{}, ErrInvalidCredentials
@@ -112,7 +120,24 @@ func (s *Service) Login(ctx context.Context, email, password string) (users.User
 	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
 		return users.User{}, ErrInvalidCredentials
 	}
+	if timezone != user.Timezone && users.ValidTimezone(timezone) {
+		if err := s.users.SetTimezone(ctx, user.ID, timezone); err != nil {
+			return users.User{}, err
+		}
+		user.Timezone = timezone
+	}
 	return user, nil
+}
+
+// SetTimezone changes the user's time zone; it fails with users.ErrInvalidTimezone.
+func (s *Service) SetTimezone(ctx context.Context, id uuid.UUID, timezone string) (users.User, error) {
+	if !users.ValidTimezone(timezone) {
+		return users.User{}, users.ErrInvalidTimezone
+	}
+	if err := s.users.SetTimezone(ctx, id, timezone); err != nil {
+		return users.User{}, err
+	}
+	return s.users.ByID(ctx, id)
 }
 
 func (s *Service) User(ctx context.Context, id uuid.UUID) (users.User, error) {

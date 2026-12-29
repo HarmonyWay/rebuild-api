@@ -19,11 +19,18 @@ type userIDKey struct{}
 type credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	// Timezone is the browser's IANA zone; optional.
+	Timezone string `json:"timezone"`
+}
+
+type profileUpdate struct {
+	Timezone string `json:"timezone"`
 }
 
 type userResponse struct {
 	ID        uuid.UUID `json:"id"`
 	Email     string    `json:"email"`
+	Timezone  string    `json:"timezone"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -32,7 +39,7 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	user, err := s.auth.Register(r.Context(), in.Email, in.Password)
+	user, err := s.auth.Register(r.Context(), in.Email, in.Password, in.Timezone)
 	if err != nil {
 		s.authError(w, r, err)
 		return
@@ -45,7 +52,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	user, err := s.auth.Login(r.Context(), in.Email, in.Password)
+	user, err := s.auth.Login(r.Context(), in.Email, in.Password, in.Timezone)
 	if err != nil {
 		s.authError(w, r, err)
 		return
@@ -69,6 +76,21 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) me(w http.ResponseWriter, r *http.Request) {
 	user, err := s.auth.User(r.Context(), currentUser(r))
+	if err != nil {
+		s.authError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toUserResponse(user))
+}
+
+// updateMe changes the user's profile; for now only the time zone. The frontend
+// sends the browser's zone when the app opens if it differs from GET /me.
+func (s *server) updateMe(w http.ResponseWriter, r *http.Request) {
+	var in profileUpdate
+	if !readJSON(w, r, &in) {
+		return
+	}
+	user, err := s.auth.SetTimezone(r.Context(), currentUser(r), in.Timezone)
 	if err != nil {
 		s.authError(w, r, err)
 		return
@@ -130,6 +152,8 @@ func (s *server) authError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusBadRequest, "invalid_email")
 	case errors.Is(err, auth.ErrInvalidPassword):
 		writeError(w, http.StatusBadRequest, "invalid_password")
+	case errors.Is(err, users.ErrInvalidTimezone):
+		writeError(w, http.StatusBadRequest, "invalid_timezone")
 	case errors.Is(err, users.ErrEmailTaken):
 		writeError(w, http.StatusConflict, "email_taken")
 	case errors.Is(err, auth.ErrInvalidCredentials):
@@ -143,5 +167,5 @@ func (s *server) authError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func toUserResponse(u users.User) userResponse {
-	return userResponse{ID: u.ID, Email: u.Email, CreatedAt: u.CreatedAt}
+	return userResponse{ID: u.ID, Email: u.Email, Timezone: u.Timezone, CreatedAt: u.CreatedAt}
 }

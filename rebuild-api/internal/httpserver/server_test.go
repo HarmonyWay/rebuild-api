@@ -14,6 +14,8 @@ import (
 
 	"github.com/HarmonyWay/rebuild-api/internal/auth"
 	"github.com/HarmonyWay/rebuild-api/internal/auth/authtest"
+	"github.com/HarmonyWay/rebuild-api/internal/checkins"
+	"github.com/HarmonyWay/rebuild-api/internal/checkins/checkinstest"
 	"github.com/HarmonyWay/rebuild-api/internal/plans"
 	"github.com/HarmonyWay/rebuild-api/internal/plans/planstest"
 	"github.com/HarmonyWay/rebuild-api/internal/questionnaire/qtest"
@@ -34,15 +36,19 @@ func newTestHandlerWith(t *testing.T, sessionStore auth.SessionStore) (http.Hand
 
 // testEnv is a handler over in-memory stores.
 type testEnv struct {
-	h       http.Handler
-	users   *authtest.Users
-	plans   *planstest.Store
-	answers *qtest.Store
+	h        http.Handler
+	users    *authtest.Users
+	plans    *planstest.Store
+	answers  *qtest.Store
+	checkins *checkinstest.Store
 }
 
 func newEnv(t *testing.T, sessionStore auth.SessionStore) testEnv {
 	t.Helper()
-	env := testEnv{users: authtest.NewUsers(), plans: planstest.New(), answers: qtest.NewStore()}
+	env := testEnv{
+		users: authtest.NewUsers(), plans: planstest.New(),
+		answers: qtest.NewStore(), checkins: checkinstest.New(),
+	}
 	service, err := auth.NewService(env.users, sessionStore, auth.NewTokens(testSecret))
 	if err != nil {
 		t.Fatal(err)
@@ -52,6 +58,7 @@ func newEnv(t *testing.T, sessionStore auth.SessionStore) testEnv {
 		Auth:          service,
 		Questionnaire: env.answers,
 		Plans:         plans.NewService(env.plans, env.answers, 3, nil),
+		Checkins:      checkins.NewService(env.checkins, env.plans, env.users),
 		PingDB:        func(context.Context) error { return nil },
 		WebAppURL:     "http://localhost:5173",
 		SecureCookies: true,
@@ -249,4 +256,39 @@ func TestReadJSONAcceptsExactlyOneValue(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTimezone(t *testing.T) {
+	h, store := newTestHandler(t)
+	rec := do(h, "POST", "/auth/register", `{"email":"tz@example.com","password":"correct-password","timezone":"Asia/Almaty"}`)
+	wantStatus(t, rec, http.StatusCreated)
+	if !strings.Contains(rec.Body.String(), `"timezone":"Asia/Almaty"`) {
+		t.Fatalf("body: %s", rec.Body)
+	}
+	cookie := rec.Result().Cookies()[0]
+
+	// An unknown zone never blocks signup or login.
+	rec = do(h, "POST", "/auth/register", `{"email":"bad@example.com","password":"correct-password","timezone":"Mars/Olympus"}`)
+	wantStatus(t, rec, http.StatusCreated)
+	if !strings.Contains(rec.Body.String(), `"timezone":"Europe/Moscow"`) {
+		t.Fatalf("unknown zone must fall back to the default: %s", rec.Body)
+	}
+	wantStatus(t, do(h, "POST", "/auth/login", `{"email":"tz@example.com","password":"correct-password","timezone":"Local"}`), http.StatusOK)
+	if u, _ := store.ByEmail(context.Background(), "tz@example.com"); u.Timezone != "Asia/Almaty" {
+		t.Fatalf("invalid zone on login changed it to %q", u.Timezone)
+	}
+
+	// Logging in from another zone moves the user there.
+	wantStatus(t, do(h, "POST", "/auth/login", `{"email":"tz@example.com","password":"correct-password","timezone":"Europe/Berlin"}`), http.StatusOK)
+	if u, _ := store.ByEmail(context.Background(), "tz@example.com"); u.Timezone != "Europe/Berlin" {
+		t.Fatalf("login did not update the zone: %q", u.Timezone)
+	}
+
+	wantStatus(t, do(h, "PATCH", "/me", `{"timezone":"Mars/Olympus"}`, cookie), http.StatusBadRequest)
+	rec = do(h, "PATCH", "/me", `{"timezone":"Asia/Tokyo"}`, cookie)
+	wantStatus(t, rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"timezone":"Asia/Tokyo"`) {
+		t.Fatalf("body: %s", rec.Body)
+	}
+	wantStatus(t, do(h, "PATCH", "/me", `{"timezone":"Asia/Tokyo"}`), http.StatusUnauthorized)
 }

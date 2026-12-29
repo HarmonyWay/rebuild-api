@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/HarmonyWay/rebuild-api/internal/auth"
+	"github.com/HarmonyWay/rebuild-api/internal/checkins"
 	"github.com/HarmonyWay/rebuild-api/internal/config"
 	"github.com/HarmonyWay/rebuild-api/internal/db"
 	"github.com/HarmonyWay/rebuild-api/internal/httpserver"
@@ -53,8 +54,9 @@ func run() error {
 	}
 	log.Info("database schema is up to date", "version", version)
 
+	userRepo := users.NewRepository(pool)
 	authService, err := auth.NewService(
-		users.NewRepository(pool),
+		userRepo,
 		sessions.NewRepository(pool),
 		auth.NewTokens(cfg.JWTSecret),
 	)
@@ -86,6 +88,7 @@ func run() error {
 			Auth:          authService,
 			Questionnaire: answers,
 			Plans:         planService,
+			Checkins:      checkins.NewService(checkins.NewRepository(pool), planRepo, userRepo),
 			PingDB:        pool.Ping,
 			WebAppURL:     cfg.WebAppURL,
 			SecureCookies: !cfg.IsDevelopment(),

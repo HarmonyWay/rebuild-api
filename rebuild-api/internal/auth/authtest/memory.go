@@ -20,13 +20,13 @@ type Users struct {
 
 func NewUsers() *Users { return &Users{byEmail: map[string]users.User{}} }
 
-func (m *Users) Create(_ context.Context, email, hash string) (users.User, error) {
+func (m *Users) Create(_ context.Context, email, hash, timezone string) (users.User, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, ok := m.byEmail[email]; ok {
 		return users.User{}, users.ErrEmailTaken
 	}
-	u := users.User{ID: uuid.New(), Email: email, PasswordHash: hash, CreatedAt: time.Now()}
+	u := users.User{ID: uuid.New(), Email: email, PasswordHash: hash, Timezone: timezone, CreatedAt: time.Now()}
 	m.byEmail[email] = u
 	return u, nil
 }
@@ -49,6 +49,19 @@ func (m *Users) ByID(_ context.Context, id uuid.UUID) (users.User, error) {
 		}
 	}
 	return users.User{}, users.ErrNotFound
+}
+
+func (m *Users) SetTimezone(_ context.Context, id uuid.UUID, timezone string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for email, u := range m.byEmail {
+		if u.ID == id {
+			u.Timezone = timezone
+			m.byEmail[email] = u
+			return nil
+		}
+	}
+	return users.ErrNotFound
 }
 
 // Delete removes the account but, unlike the database, keeps its sessions,
