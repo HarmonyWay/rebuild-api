@@ -1,0 +1,27 @@
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-input: 12px;
+  --radius-nav: 12px;
+  --radius-choice: 16px;
+  --radius-card: 24px;
+  --radius-panel: 32px;
+  --radius-pill: 999px;
+  --control-height-button: 48px;
+  --control-height-input: 52px;
+  --control-height-choice: 56px;
+  --control-height-chip: 40px;
+  --text-page-title: clamp(28px, 3vw, 36px);
+  --text-section-title: clamp(22px, 2.4vw, 24px);
+  --text-card-title: 20px;
+  --text-body: 16px;
+  --text-nav: 14px;
+  --text-button: 14px;
+  --text-caption: 12px;
+}

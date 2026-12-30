@@ -1,3 +1,4 @@
+import { BrandLogo } from "./BrandLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -103,7 +104,7 @@ function GuestHeader({ onLogin }: { onLogin: () => void }) {
   return (
     <header className="guest-header">
       <Link className="logo" to="/">
-        Rebuild<span className="brand-dot">.</span>
+        <BrandLogo />
       </Link>
       <Link className="example-link" to="/plan">
         Пример плана ↗

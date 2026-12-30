@@ -1,15 +1,10 @@
 @import "tailwindcss";
 :root {
-  --paper: #eae5dc;
-  --ink: #171714;
-  --forest: #1e281e;
-  --ivory: #f5f1e9;
-  --muted: #6e6b63;
-  --border: #c8c3b9;
-  --stone: #dcd6cb;
-  font-family: Inter, sans-serif;
-  color: var(--ink);
-  background: var(--paper);
+  --font-brand: "Unbounded Variable", sans-serif;
+  --font-ui: "Manrope Variable", sans-serif;
+  font-family: var(--font-ui);
+  color: var(--color-text-primary);
+  background: var(--color-background);
   font-synthesis: none;
 }
 * {
@@ -35,7 +30,7 @@ button {
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--forest);
+  outline: 2px solid var(--color-focus);
   outline-offset: 5px;
 }
 header,
@@ -50,13 +45,10 @@ header {
   display: flex;
   align-items: center;
   gap: 40px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border);
 }
 .logo {
-  font:
-    500 42px "Cormorant Garamond",
-    serif;
-  letter-spacing: -2px;
+  font: 700 42px / 1.1 var(--font-ui);
 }
 nav {
   display: flex;
@@ -98,7 +90,7 @@ nav a:first-child {
 h1,
 h2,
 .number {
-  font-family: "Cormorant Garamond", serif;
+  font-family: var(--font-ui);
   font-weight: 500;
 }
 h1 {
@@ -120,7 +112,7 @@ em {
   align-items: center;
   background: none;
   border: 0;
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--color-text-primary);
   padding: 10px 0;
   font-size: 12px;
   margin-top: 12px;
@@ -134,7 +126,7 @@ em {
 .section-heading {
   display: flex;
   justify-content: space-between;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
   padding: 25px 0 32px;
 }
 .plan-grid {
@@ -168,19 +160,19 @@ h2 {
 }
 article p {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--color-text-secondary);
   margin: 14px 0 0;
 }
 .advice {
   font-size: 14px;
   line-height: 1.7;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
   margin-top: 20px;
   padding-top: 16px;
 }
 aside {
-  background: var(--forest);
-  color: var(--ivory);
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
   padding: 32px 24px;
   align-self: start;
 }
@@ -199,7 +191,7 @@ ul {
 li {
   font-size: 12px;
   padding: 14px 0;
-  border-top: 1px solid #ffffff30;
+  border-top: 1px solid var(--color-border-inverse);
   line-height: 1.6;
 }
 .cta {
@@ -208,16 +200,16 @@ li {
   justify-content: space-between;
   gap: 15px;
   width: 100%;
-  background: var(--ivory);
-  color: var(--ink);
-  border: 1px solid var(--border);
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
   padding: 18px 14px;
   font-size: 12px;
   min-height: 48px;
 }
 .small {
   font-size: 10px !important;
-  opacity: 0.7;
+  opacity: 1;
 }
 .return-link {
   display: block;
@@ -226,7 +218,7 @@ li {
   text-decoration: underline;
 }
 .statement {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
   margin-top: 65px;
   padding-block: 50px;
   display: grid;
@@ -246,22 +238,22 @@ footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
   padding-block: 25px;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--color-text-secondary);
 }
 dialog {
   margin: auto;
-  border: 1px solid var(--border);
-  background: var(--paper);
-  color: var(--ink);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
   padding: 44px;
   max-width: 500px;
   width: 90%;
 }
 dialog::backdrop {
-  background: #17171499;
+  background: var(--color-backdrop);
 }
 .close {
   position: absolute;
@@ -348,7 +340,7 @@ button:hover {
     top: 79px;
     left: 0;
     right: 0;
-    background: var(--ivory);
+    background: var(--color-surface-muted);
     padding: 24px;
     z-index: 5;
     flex-direction: column;
@@ -397,7 +389,7 @@ button:hover {
     grid-template-columns: 1fr 115px;
     column-gap: 18px;
     padding: 24px 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--color-border);
   }
   article > img {
     grid-column: 2;

@@ -1,0 +1,119 @@
+/* Shared UI hierarchy. Font families are defined centrally in style.css. */
+body {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-ui);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-ui);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+em {
+  font-style: normal;
+  font-weight: 800;
+}
+
+h1 {
+  font-size: clamp(36px, 5vw, 88px);
+}
+
+h2 {
+  font-size: clamp(28px, 3vw, 44px);
+}
+
+.edition-intro h1 {
+  font-size: clamp(32px, 5.2vw, 84px);
+  line-height: 1.1;
+}
+
+.plan-cover h1 {
+  font-size: clamp(40px, 5.4vw, 96px);
+}
+
+.spread-copy h2,
+.full-plan-offer h2 {
+  font-size: clamp(28px, 3.5vw, 64px);
+}
+
+.goal-preview h2 {
+  font-size: clamp(28px, 3vw, 44px);
+}
+
+.plan-ending h2,
+.statement h2,
+aside h2 {
+  font-size: clamp(28px, 3vw, 44px);
+}
+
+.auth-panel h1 {
+  font-size: clamp(30px, 4vw, 44px);
+}
+
+.edition-bottom {
+  font-size: clamp(24px, 2.5vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+nav,
+button,
+.cta,
+.outline-button,
+.text-link,
+.example-link,
+.photo-label,
+.plan-contents a {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.label,
+.edition,
+.choose-label,
+.selected-label,
+.selected-goal-label,
+.profile-context dt,
+.fragment figcaption {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.number,
+.preview-number,
+.photo-index,
+.plan-contents a > span,
+.spread-copy li > span {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.logo {
+  font-family: var(--font-ui);
+  font-size: clamp(24px, 2.4vw, 32px);
+  line-height: 1.2;
+}
+
+.brand-logo {
+  font-family: var(--font-brand);
+  font-weight: 800;
+  font-style: normal;
+  letter-spacing: -0.065em;
+  line-height: 1.2;
+  text-transform: none;
+  white-space: nowrap;
+}

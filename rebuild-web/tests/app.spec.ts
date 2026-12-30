@@ -31,7 +31,7 @@ test("page navigation resets scroll and recommendation links keep their target",
   await page.getByRole("link", { name: "Посмотреть весь пример →" }).click();
   await expect(page).toHaveURL(/\/plan$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await page.locator("footer .logo").click();
+  await page.locator(".app-shell__sidebar .app-shell__brand").click();
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await page.getByRole("button", { name: /Стрижка/ }).click();
