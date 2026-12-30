@@ -61,10 +61,7 @@ for (const path of ["/", "/plan"]) {
       "data-theme",
       "dark",
     );
-    const surfaces =
-      path === "/"
-        ? ".goal-preview"
-        : ".plan-spread:not(.spread-1):not(.spread-2)";
+    const surfaces = path === "/" ? ".goal-preview" : ".home-recommendation";
     await expect(page.locator(surfaces).first()).toHaveCSS(
       "background-color",
       "rgb(255, 255, 255)",

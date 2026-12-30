@@ -20,6 +20,7 @@
 
   /* Supporting roles: readable controls, inverse sections and feedback. */
   --color-border-control: #62675e;
+  --color-control-border: #858980;
   --color-border-inverse: #62675e;
   --color-text-accent: var(--color-text-primary);
   --color-text-on-muted: var(--color-text-primary);
