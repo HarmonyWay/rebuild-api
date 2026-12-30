@@ -1,4 +1,5 @@
-﻿import { useState, type ImgHTMLAttributes } from "react";
+import { BrandLogo } from "./BrandLogo";
+import { useState, type ImgHTMLAttributes } from "react";
 export function EditorialImage(props: ImgHTMLAttributes<HTMLImageElement>) {
   const [failed, setFailed] = useState(false);
   return failed ? (
@@ -7,7 +8,7 @@ export function EditorialImage(props: ImgHTMLAttributes<HTMLImageElement>) {
       role={props.alt ? "img" : undefined}
       aria-label={props.alt || undefined}
     >
-      Rebuild
+      <BrandLogo />
     </div>
   ) : (
     <img

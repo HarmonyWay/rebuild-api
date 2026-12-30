@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../BrandLogo";
 import { ThemeToggle } from "../../ThemeToggle";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -35,7 +36,7 @@ export function PlanPage() {
     <div className="plan-page wide-plan">
       <header>
         <Link className="logo" to="/">
-          Rebuild<span className="brand-dot">.</span>
+          <BrandLogo />
         </Link>
         <nav className={menu ? "visible" : ""} aria-label="Основная навигация">
           <a href="#plan" aria-current="page" onClick={() => setMenu(false)}>
@@ -86,7 +87,7 @@ export function PlanPage() {
       </main>
       <footer>
         <Link className="logo" to="/">
-          Rebuild
+          <BrandLogo />
         </Link>
         <span>Пример плана · Без оплаты</span>
       </footer>

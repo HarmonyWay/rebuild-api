@@ -1,0 +1,61 @@
+/* Digital Lime: all application colors live here. */
+:root {
+  /* Stable brand colors also serve explicit loader variants in either theme. */
+  --color-brand-lime: #d9f478;
+  --color-brand-carbon: #171717;
+  --color-brand-canvas: #eff0ec;
+  --color-brand: var(--color-brand-lime);
+  --color-brand-hover: #cbe66a;
+  --color-brand-active: #bed95d;
+  --color-background: var(--color-brand-canvas);
+  --color-surface: #ffffff;
+  --color-surface-muted: #dfe3dc;
+  --color-surface-inverse: var(--color-brand-carbon);
+  --color-text-primary: var(--color-brand-carbon);
+  --color-text-secondary: #62675e;
+  --color-text-inverse: #ffffff;
+  --color-text-on-brand: var(--color-brand-carbon);
+  --color-border: #d9ddd5;
+  --color-focus: var(--color-brand-carbon);
+
+  /* Supporting roles: readable controls, inverse sections and feedback. */
+  --color-border-control: #62675e;
+  --color-border-inverse: #62675e;
+  --color-text-accent: var(--color-text-primary);
+  --color-text-on-muted: var(--color-text-primary);
+  --color-text-inverse-secondary: #dfe3dc;
+  --color-surface-inverse-muted: #62675e;
+  --color-error: #b42318;
+  --color-backdrop: #17171799;
+  --color-disabled-background: #dfe3dc;
+  --color-disabled-text: #62675e;
+  --color-photo-index-background: var(--color-surface);
+  --color-photo-index-text: var(--color-text-primary);
+}
+
+/* Preserve the existing dark theme; Digital Lime targets the light theme. */
+html[data-theme="dark"] {
+  --color-background: #101318;
+  --color-surface: #1b2029;
+  --color-surface-muted: #282f3b;
+  --color-surface-inverse: #080b10;
+  --color-surface-inverse-muted: #1b2029;
+  --color-text-primary: #f3f5fa;
+  --color-text-secondary: #aeb8c9;
+  --color-text-inverse: #f3f5fa;
+  --color-text-inverse-secondary: #cdd2da;
+  --color-text-accent: #91a7ff;
+  --color-brand: #91a7ff;
+  --color-brand-hover: #bac7ff;
+  --color-brand-active: #91a7ff;
+  --color-text-on-brand: #101318;
+  --color-border: #404958;
+  --color-border-control: #aeb8c9;
+  --color-border-inverse: #404958;
+  --color-focus: #91a7ff;
+  --color-error: #ffb4ab;
+  --color-disabled-background: #282f3b;
+  --color-disabled-text: #aeb8c9;
+  --color-photo-index-background: #101318;
+  --color-photo-index-text: #f3f5fa;
+}

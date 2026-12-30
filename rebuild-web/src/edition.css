@@ -1,7 +1,4 @@
-﻿:root {
-  --cobalt: #2447e8;
-}
-.edition-page {
+﻿.edition-page {
   min-height: 100svh;
 }
 .guest-header {
@@ -13,7 +10,7 @@
   font-size: 12px;
 }
 .brand-dot {
-  color: var(--cobalt);
+  color: var(--color-text-accent);
 }
 .outline-button {
   display: inline-flex;
@@ -21,7 +18,7 @@
   justify-content: center;
   min-height: 48px;
   padding: 12px 24px;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--color-text-primary);
   background: transparent;
   font-size: 13px;
 }
@@ -39,7 +36,7 @@
 }
 .choose-label {
   display: block;
-  color: var(--cobalt);
+  color: var(--color-text-accent);
   font-size: 11px;
   letter-spacing: 0.15em;
   margin-top: 30px;
@@ -62,7 +59,7 @@
   height: 265px;
   padding: 0;
   border: 0;
-  background: var(--stone);
+  background: var(--color-surface-muted);
   overflow: hidden;
   text-align: left;
   animation: assemble 650ms both cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -97,8 +94,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--ink);
-  color: var(--ivory);
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
   padding: 16px;
   font-size: 16px;
   min-height: 54px;
@@ -107,16 +104,18 @@
   position: absolute;
   top: 12px;
   left: 12px;
-  background: var(--ivory);
+  background: var(--color-photo-index-background);
   padding: 6px 9px;
   font-size: 11px;
+  color: var(--color-photo-index-text);
 }
 .goal-photo[aria-pressed="true"] {
-  outline: 4px solid var(--cobalt);
+  outline: 4px solid var(--color-focus);
   outline-offset: 0;
 }
 .goal-photo[aria-pressed="true"] .photo-label {
-  background: var(--cobalt);
+  background: var(--color-brand);
+  color: var(--color-text-on-brand);
 }
 .has-selection .goal-photo[aria-pressed="false"] img {
   filter: saturate(0.25) brightness(0.85);
@@ -125,18 +124,18 @@
   position: absolute;
   top: 12px;
   right: 12px;
-  background: var(--cobalt);
-  color: white;
+  background: var(--color-brand);
+  color: var(--color-text-on-brand);
   padding: 8px;
   font-size: 10px;
   letter-spacing: 0.1em;
 }
 .goal-preview {
   align-self: start;
-  background: var(--ivory);
+  background: var(--color-surface);
   padding: 32px;
   min-width: 0;
-  border-top: 5px solid var(--cobalt);
+  border-top: 5px solid var(--color-brand);
 }
 .goal-preview h2 {
   font-size: 52px;
@@ -151,9 +150,9 @@
 .primary-button,
 .plan-page .cta,
 .auth-submit {
-  background: var(--cobalt);
-  color: white;
-  border-color: var(--cobalt);
+  background: var(--color-brand);
+  color: var(--color-text-on-brand);
+  border-color: var(--color-border-control);
   font-size: 14px;
   min-height: 52px;
 }
@@ -167,17 +166,15 @@
 .example-note {
   font-size: 12px;
   line-height: 1.6;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
   padding-top: 20px;
   margin-top: 25px;
-  color: var(--muted);
+  color: var(--color-text-secondary);
 }
 .preview-number {
   display: block;
-  font:
-    500 100px "Cormorant Garamond",
-    serif;
-  color: var(--cobalt);
+  font: 700 100px / 1.1 var(--font-ui);
+  color: var(--color-text-accent);
   margin-top: 35px;
 }
 .edition-bottom {
@@ -186,9 +183,7 @@
   align-items: center;
   gap: 25px;
   padding: 50px 0;
-  font:
-    500 38px "Cormorant Garamond",
-    serif;
+  font: 700 38px / 1.1 var(--font-ui);
 }
 .edition-page dialog {
   padding: 0;
@@ -204,22 +199,22 @@
   padding-top: 50px;
 }
 .plan-page aside {
-  background: var(--ink);
+  background: var(--color-surface-inverse);
 }
 .plan-page .number {
-  color: var(--cobalt);
+  color: var(--color-text-accent);
 }
 .plan-page nav a[aria-current]::after {
-  background: var(--cobalt);
+  background: var(--color-focus);
   height: 2px;
 }
 .plan-page .selected-goal {
-  border-left: 4px solid var(--cobalt);
+  border-left: 4px solid var(--color-brand);
   padding-left: 22px;
 }
 .selected-goal-label {
   display: block;
-  color: var(--cobalt);
+  color: var(--color-text-accent);
   font-size: 11px;
   letter-spacing: 0.15em;
 }
@@ -228,7 +223,7 @@
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--cobalt);
+  outline: 3px solid var(--color-focus);
   outline-offset: 4px;
 }
 @keyframes assemble {

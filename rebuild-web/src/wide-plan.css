@@ -1,14 +1,4 @@
-﻿:root {
-  --paper: #fff;
-  --ivory: #f2f4f7;
-  --ink: #171a20;
-  --muted: #545c68;
-  --border: #cdd2da;
-  --stone: #e6e9ee;
-  --forest: #171a20;
-  --cobalt-hover: #1937c7;
-}
-.edition-page > main,
+﻿.edition-page > main,
 .edition-page > header,
 .edition-page > footer {
   max-width: none;
@@ -17,7 +7,7 @@
 .primary-button:hover,
 .plan-page .cta:hover,
 .auth-submit:hover {
-  background: var(--cobalt-hover);
+  background: var(--color-brand-hover);
   opacity: 1;
 }
 .wide-plan > header,
@@ -61,7 +51,7 @@
 .profile-context dt {
   font-size: 11px;
   letter-spacing: 0.15em;
-  color: var(--muted);
+  color: var(--color-text-secondary);
 }
 .profile-context dd {
   margin: 5px 0 0;
@@ -70,8 +60,8 @@
 .plan-contents {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  background: var(--ink);
-  color: white;
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
   padding: 28px clamp(24px, 3.3vw, 64px);
   gap: 24px;
 }
@@ -84,7 +74,7 @@
 }
 .plan-contents a > span {
   font-size: 12px;
-  color: #b9c3d6;
+  color: var(--color-text-inverse-secondary);
 }
 .plan-contents svg {
   margin-left: auto;
@@ -94,7 +84,7 @@
   display: grid;
   grid-template-columns: 55% 45%;
   scroll-margin-top: 0;
-  background: white;
+  background: var(--color-surface);
 }
 .spread-photo {
   min-width: 0;
@@ -127,19 +117,19 @@
 .spread-copy li {
   display: flex;
   gap: 22px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
   padding: 16px 0;
 }
 .spread-copy li > span {
   font-size: 12px;
-  color: var(--cobalt);
+  color: var(--color-text-accent);
   padding-top: 5px;
 }
 .spread-copy li p {
   margin: 0;
 }
 .chapter-today {
-  background: var(--ivory);
+  background: var(--color-surface-muted);
   padding: 24px;
   margin-top: 24px;
 }
@@ -155,47 +145,47 @@
   order: 2;
 }
 .spread-1 {
-  background: var(--ivory);
+  background: var(--color-surface-muted);
 }
 .spread-1 .chapter-today {
-  background: white;
+  background: var(--color-surface);
 }
 .spread-2 {
-  background: var(--ink);
-  color: white;
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
 }
 .spread-2 .spread-copy li {
-  border-color: #49505c;
+  border-color: var(--color-border-inverse);
 }
 .spread-2 .spread-copy li > span {
-  color: #a6b8ff;
+  color: var(--color-text-inverse-secondary);
 }
 .spread-2 .chapter-today {
-  background: #292f39;
+  background: var(--color-surface-inverse-muted);
 }
 .spread-2 .text-link {
-  border-color: white;
+  border-color: var(--color-text-inverse);
 }
 .wide-plan .selected-goal {
   border: 0;
   padding: 0;
 }
 .selected-goal .spread-copy {
-  box-shadow: inset 5px 0 var(--cobalt);
+  box-shadow: inset 5px 0 var(--color-brand);
 }
 .selected-goal-label {
   margin-top: 20px;
 }
 .spread-2 .selected-goal-label {
-  color: #a6b8ff;
+  color: var(--color-text-inverse-secondary);
 }
 .full-plan-offer {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 70px;
   padding: 70px clamp(24px, 5vw, 96px);
-  background: var(--ink);
-  color: white;
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
 }
 .full-plan-offer h2 {
   font-size: clamp(52px, 6vw, 100px);
@@ -211,11 +201,11 @@
 }
 .offer-comparison h3 {
   font-size: 14px;
-  color: #bac7e8;
+  color: var(--color-text-inverse-secondary);
 }
 .offer-note {
   font-size: 12px !important;
-  color: #cdd2da;
+  color: var(--color-text-inverse-secondary);
 }
 .plan-ending {
   display: flex;
@@ -223,7 +213,7 @@
   align-items: center;
   gap: 24px;
   padding: 45px clamp(24px, 3.3vw, 64px);
-  background: var(--ivory);
+  background: var(--color-surface-muted);
 }
 .plan-ending h2 {
   font-size: 48px;
@@ -238,7 +228,7 @@
 }
 .spread-2 a:focus-visible,
 .full-plan-offer button:focus-visible {
-  outline-color: white;
+  outline-color: var(--color-text-inverse);
 }
 @media (max-width: 1023px) {
   .plan-cover h1 {

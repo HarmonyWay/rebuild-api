@@ -1,0 +1,118 @@
+.rebuild-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+  padding: clamp(20px, 5vw, 48px);
+  text-align: center;
+  background: var(--color-loader-background);
+  color: var(--color-loader-foreground);
+}
+
+.rebuild-loader--dark {
+  --color-loader-background: var(--color-brand-carbon);
+  --color-loader-foreground: var(--color-brand-lime);
+}
+
+.rebuild-loader--light {
+  --color-loader-background: var(--color-brand-canvas);
+  --color-loader-foreground: var(--color-brand-carbon);
+}
+
+.rebuild-loader--sm {
+  --loader-font-size: clamp(20px, 4vw, 28px);
+}
+
+.rebuild-loader--md {
+  --loader-font-size: clamp(24px, 6vw, 44px);
+}
+
+.rebuild-loader--lg {
+  --loader-font-size: clamp(28px, 8vw, 72px);
+}
+
+.rebuild-loader--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  height: 100dvh;
+  overflow: auto;
+}
+
+.rebuild-loader__wordmark {
+  /* Both extra dots occupy their full width even when transparent. */
+  display: inline-block;
+  max-width: 100%;
+  font-size: min(var(--loader-font-size), 17cqi);
+  line-height: 1.2;
+}
+
+.rebuild-loader .brand-dot {
+  color: inherit;
+}
+
+.rebuild-loader__dot {
+  opacity: 0;
+  animation: rebuild-loader-dot 2400ms ease-in-out infinite;
+}
+
+.rebuild-loader__dot--last {
+  animation-name: rebuild-loader-dot-last;
+  animation-delay: 400ms;
+}
+
+.rebuild-loader__message {
+  max-width: 40ch;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: clamp(14px, 2vw, 16px);
+  font-weight: 500;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.rebuild-loader__accessible-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes rebuild-loader-dot {
+  0%,
+  83.333333%,
+  100% {
+    opacity: 0;
+  }
+  16.666667%,
+  66.666667% {
+    opacity: 1;
+  }
+}
+
+/* Account for the 400ms delay so both dots fade out together. */
+@keyframes rebuild-loader-dot-last {
+  0%,
+  66.666667%,
+  100% {
+    opacity: 0;
+  }
+  16.666667%,
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rebuild-loader__dot {
+    animation: none;
+    opacity: 1;
+  }
+}

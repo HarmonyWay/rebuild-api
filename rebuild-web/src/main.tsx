@@ -1,13 +1,17 @@
 import React, { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { PlanPage } from "./features/plan/PlanPage";
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/cormorant-garamond/500.css";
-import "@fontsource/cormorant-garamond/500-italic.css";
+import { RebuildLoader } from "./RebuildLoader";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/unbounded";
+import "./colors.css";
 import "./style.css";
 import "./landing.css";
 import "./edition.css";
+import "./wide-plan.css";
+import "./theme.css";
+import "./typography.css";
+import "./color-states.css";
 import {
   BrowserRouter,
   Routes,
@@ -25,15 +29,21 @@ function ScrollToTop() {
 }
 function PlanState() {
   const state = new URLSearchParams(useLocation().search).get("state");
+  if (state === "loading") {
+    return (
+      <RebuildLoader
+        variant="dark"
+        size="lg"
+        fullscreen
+        message="Создаём твой персональный план"
+      />
+    );
+  }
   if (state && state !== "ready")
     return (
       <main className="state-page" aria-live="polite">
         <h1>
-          {state === "loading"
-            ? "Готовим вашу главу"
-            : state === "empty"
-              ? "Плана пока нет"
-              : "Не удалось загрузить план"}
+          {state === "empty" ? "Плана пока нет" : "Не удалось загрузить план"}
         </h1>
         <p>Демонстрационный режим</p>
         <Link className="text-link" to="/plan">
