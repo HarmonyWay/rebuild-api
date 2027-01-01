@@ -1,5 +1,6 @@
-import { useRef } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { chapters } from "../plan/data";
 import { X, UserRound } from "lucide-react";
 import { EditorialImage } from "../../EditorialImage";
 import { RebuildLoader } from "../../RebuildLoader";
@@ -20,6 +21,9 @@ export interface HomePageProps {
   isDemo?: boolean;
   onRetry?: () => void;
   onStartQuestionnaire?: () => void;
+  onLogout?: () => void;
+  logoutBusy?: boolean;
+  logoutError?: string;
 }
 
 export function HomePage({
@@ -28,16 +32,37 @@ export function HomePage({
   isDemo = false,
   onRetry,
   onStartQuestionnaire,
+  onLogout,
+  logoutBusy,
+  logoutError,
 }: HomePageProps) {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const requestedGoal = params.get("goal");
+  const goal = chapters.some((c) => c.id === requestedGoal)
+    ? requestedGoal
+    : null;
+  const details =
+    params.get("view") === "details" ||
+    Boolean(goal) ||
+    [
+      "#chapters",
+      "#plan",
+      ...chapters.map((c) => `#${c.id}-recommendation`),
+    ].includes(location.hash);
   const fullPlanDialog = useRef<HTMLDialogElement>(null);
   const profileDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (state.status !== "ready" || !details) return;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, [location.hash, state.status, details]);
   if (state.status === "loading") {
     return (
       <RebuildLoader
         variant="dark"
         size="lg"
         fullscreen
-        message="Создаём твой персональный план"
+        message="Загружаем твой план"
       />
     );
   }
@@ -49,12 +74,60 @@ export function HomePage({
       <WelcomeHeader profile={profile} ready={state.status === "ready"} />
       {state.status === "ready" ? (
         <>
-          <HomeBento plan={state.plan} />
-          <RecommendationGrid recommendations={state.plan.recommendations} />
-          <FullPlanCard
-            access={state.plan.fullPlan}
-            onOpen={() => fullPlanDialog.current?.showModal()}
-          />
+          {details ? (
+            <section
+              className="plan-detail-grid"
+              id="chapters"
+              aria-label="Рекомендации плана"
+            >
+              {state.plan.recommendations
+                .filter((c) => !goal || c.id === goal)
+                .map((c) => {
+                  const demo = isDemo
+                    ? chapters.find((ch) => ch.id === c.id)
+                    : undefined;
+                  return (
+                    <BentoCard
+                      className="plan-detail"
+                      id={`${c.id}-recommendation`}
+                      key={c.id}
+                    >
+                      <EditorialImage src={`/images/${c.image}.webp`} alt="" />
+                      <h2>{c.title}</h2>
+                      <p>{demo?.advice || c.summary}</p>
+                      {demo && (
+                        <>
+                          <p>{demo.explanation}</p>
+                          <ol>
+                            {demo.steps.map((step) => (
+                              <li key={step}>{step}</li>
+                            ))}
+                          </ol>
+                          <p>{demo.today}</p>
+                        </>
+                      )}
+                      <ButtonLink
+                        to={isDemo ? "/demo" : "/plan"}
+                        variant="secondary"
+                      >
+                        К обзору
+                      </ButtonLink>
+                    </BentoCard>
+                  );
+                })}
+            </section>
+          ) : (
+            <>
+              <HomeBento plan={state.plan} />
+              <RecommendationGrid
+                recommendations={state.plan.recommendations}
+              />
+              <FullPlanCard
+                access={state.plan.fullPlan}
+                onOpen={() => fullPlanDialog.current?.showModal()}
+              />
+            </>
+          )}
         </>
       ) : (
         <BentoCard className="home-state" aria-live="polite">
@@ -65,7 +138,7 @@ export function HomePage({
           </h2>
           <p>
             {state.status === "empty"
-              ? "Пройди анкету, чтобы собрать план под твои цели и привычки."
+              ? "Аккаунт готов. Анкета и создание персонального плана появятся на следующем этапе. Пока можно посмотреть пример."
               : "Попробуй ещё раз. Твои рекомендации останутся доступны, когда план загрузится."}
           </p>
           {state.status === "empty" && onStartQuestionnaire && (
@@ -74,14 +147,19 @@ export function HomePage({
           {state.status === "error" && onRetry && (
             <Button onClick={onRetry}>Повторить попытку</Button>
           )}
-          {isDemo && (
-            <ButtonLink to="/plan" variant="secondary">
+          {state.status === "empty" && (
+            <ButtonLink to="/demo" variant="secondary">
               Посмотреть пример плана
             </ButtonLink>
           )}
         </BentoCard>
       )}
-      {isDemo && <p className="home-demo-note">Пример плана · Без оплаты</p>}
+      {isDemo && (
+        <p className="home-demo-note">
+          Пример плана · Демонстрационные данные ·{" "}
+          <Link to="/plan">Мой аккаунт</Link>
+        </p>
+      )}
       <dialog
         ref={fullPlanDialog}
         className="home-dialog"
@@ -102,8 +180,8 @@ export function HomePage({
           плане.
         </p>
         <p>
-          Это демонстрация. Оплата пока не подключена. Бесплатные рекомендации
-          уже доступны.
+          {isDemo ? "Это демонстрация. " : ""}Оплата пока не подключена.
+          Бесплатные рекомендации уже доступны.
         </p>
         <Button onClick={() => fullPlanDialog.current?.close()}>
           Вернуться к рекомендациям
@@ -126,6 +204,12 @@ export function HomePage({
           {profile?.displayName?.trim() || "Профиль"}
         </h2>
         {profile?.email && <p>{profile.email}</p>}
+        {onLogout && (
+          <Button onClick={onLogout} disabled={logoutBusy}>
+            {logoutBusy ? "Выходим…" : "Выйти из аккаунта"}
+          </Button>
+        )}
+        {logoutError && <p role="alert">{logoutError}</p>}
         {!profile && (
           <p>
             Сейчас открыт пример плана. Войти в аккаунт можно на главной
@@ -161,6 +245,7 @@ export function WelcomeHeader({
 }
 
 export function HomeBento({ plan }: { plan: HomePlan }) {
+  const { pathname } = useLocation();
   return (
     <div className="home-bento">
       <BentoCard
@@ -172,7 +257,10 @@ export function HomeBento({ plan }: { plan: HomePlan }) {
           Начни с малого
         </h2>
         <p>{plan.nextStep.description}</p>
-        <ButtonLink to={recommendationHref(plan.nextStep.goal)} variant="dark">
+        <ButtonLink
+          to={recommendationHref(plan.nextStep.goal, pathname)}
+          variant="dark"
+        >
           {plan.nextStep.label}
         </ButtonLink>
       </BentoCard>
@@ -221,10 +309,11 @@ export function RecommendationCard({
 }: {
   recommendation: HomeRecommendation;
 }) {
+  const { pathname } = useLocation();
   return (
     <Link
       className="home-recommendation"
-      to={recommendationHref(recommendation.id)}
+      to={recommendationHref(recommendation.id, pathname)}
       aria-labelledby={`${recommendation.id}-card-title`}
     >
       <div className="home-recommendation__copy">

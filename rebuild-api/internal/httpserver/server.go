@@ -18,30 +18,33 @@ import (
 )
 
 type Deps struct {
-	Log           *slog.Logger
-	Auth          *auth.Service
-	Questionnaire QuestionnaireStore
-	Plans         *plans.Service
-	Checkins      *checkins.Service
-	PingDB        func(context.Context) error
-	WebAppURL     string
-	SecureCookies bool
-	TrustProxy    bool
+	GenerationDisabled bool
+	Log                *slog.Logger
+	Auth               *auth.Service
+	Questionnaire      QuestionnaireStore
+	Plans              *plans.Service
+	Checkins           *checkins.Service
+	PingDB             func(context.Context) error
+	WebAppURL          string
+	SecureCookies      bool
+	TrustProxy         bool
 }
 
 type server struct {
-	log           *slog.Logger
-	auth          *auth.Service
-	questionnaire QuestionnaireStore
-	plans         *plans.Service
-	checkins      *checkins.Service
-	pingDB        func(context.Context) error
-	secureCookies bool
+	generationDisabled bool
+	log                *slog.Logger
+	auth               *auth.Service
+	questionnaire      QuestionnaireStore
+	plans              *plans.Service
+	checkins           *checkins.Service
+	pingDB             func(context.Context) error
+	secureCookies      bool
 }
 
 func NewHandler(d Deps) http.Handler {
 	s := &server{
-		log: d.Log, auth: d.Auth, questionnaire: d.Questionnaire, plans: d.Plans, checkins: d.Checkins,
+		generationDisabled: d.GenerationDisabled,
+		log:                d.Log, auth: d.Auth, questionnaire: d.Questionnaire, plans: d.Plans, checkins: d.Checkins,
 		pingDB: d.PingDB, secureCookies: d.SecureCookies,
 	}
 

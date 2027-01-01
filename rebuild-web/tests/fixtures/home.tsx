@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { HomePage } from "../../src/features/home/HomePage";
@@ -6,19 +6,13 @@ import { demoHomePlan, type HomeState } from "../../src/features/home/data";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/unbounded";
 import "../../src/colors.css";
+import "../../src/base.css";
 import "../../src/geometry.css";
-import "../../src/style.css";
-import "../../src/landing.css";
-import "../../src/edition.css";
-import "../../src/wide-plan.css";
-import "../../src/theme.css";
-import "../../src/typography.css";
-import "../../src/color-states.css";
 
 function Preview() {
   const requested = new URLSearchParams(location.search).get("state");
   const [state, setState] = useState<HomeState>(() =>
-    requested === "empty" || requested === "error"
+    requested === "empty" || requested === "error" || requested === "loading"
       ? { status: requested }
       : {
           status: "ready",

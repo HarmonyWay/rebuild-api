@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 
 for (const width of [320, 1440]) {
   for (const theme of ["light", "dark"]) {
@@ -10,7 +10,7 @@ for (const width of [320, 1440]) {
         (value) => localStorage.setItem("rebuild-theme", value),
         theme,
       );
-      await page.goto("/plan?state=loading");
+      await page.goto("/tests/fixtures/loader.html?fullscreen");
       await page.evaluate(() => document.fonts.ready);
       const loader = page.getByRole("status");
       await expect(loader).toHaveAttribute("aria-live", "polite");
@@ -52,7 +52,7 @@ for (const width of [320, 1440]) {
 test("dots follow the 2400ms cycle without moving the logo or surrounding text", async ({
   page,
 }) => {
-  await page.goto("/plan?state=loading");
+  await page.goto("/tests/fixtures/loader.html?fullscreen");
   await page.evaluate(() => document.fonts.ready);
   const samples = await page.locator(".rebuild-loader").evaluate((loader) => {
     const animations = loader.getAnimations({ subtree: true });
@@ -144,7 +144,7 @@ test("ready, empty and error states do not retain the loader", async ({
   page,
 }) => {
   for (const state of ["ready", "empty", "error"]) {
-    await page.goto(`/plan?state=${state}`);
+    await page.goto(`/tests/fixtures/home.html?state=${state}`);
     await expect(page.locator(".rebuild-loader")).toHaveCount(0);
     if (state === "empty")
       await expect(

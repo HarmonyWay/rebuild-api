@@ -25,6 +25,10 @@ type planView struct {
 
 func (s *server) generatePlan(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
+	if s.generationDisabled {
+		writeError(w, http.StatusServiceUnavailable, "generation_unavailable")
+		return
+	}
 	plan, err := s.plans.Enqueue(r.Context(), currentUser(r))
 	switch {
 	case errors.Is(err, plans.ErrQuestionnaireRequired):

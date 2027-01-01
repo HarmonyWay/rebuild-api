@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   CalendarDays,
   CircleCheck,
@@ -25,6 +25,13 @@ export function AppShell({
   onProfile: () => void;
   children: ReactNode;
 }) {
+  const location = useLocation();
+  const base = location.pathname === "/demo" ? "/demo" : "/plan";
+  const params = new URLSearchParams(location.search);
+  const goal = params.get("goal");
+  const details =
+    params.get("view") === "details" ||
+    ["#chapters", "#plan"].includes(location.hash);
   const [menu, setMenu] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const mobileNav = useRef<HTMLDivElement>(null);
@@ -53,27 +60,47 @@ export function AppShell({
 
   const navigation = (
     <nav className="app-shell__nav" aria-label="Разделы приложения">
-      <NavItem to="/plan" active onClick={closeMenu}>
+      <NavItem to={base} active={!goal && !details} onClick={closeMenu}>
         <Home size={20} aria-hidden="true" />
         Обзор
       </NavItem>
-      <NavItem to="/plan?view=details#chapters" onClick={closeMenu}>
+      <NavItem
+        to={`${base}?view=details#chapters`}
+        active={!goal && details}
+        onClick={closeMenu}
+      >
         <CalendarDays size={20} aria-hidden="true" />
         Мой план
       </NavItem>
-      <NavItem to={recommendationHref("skin")} onClick={closeMenu}>
+      <NavItem
+        to={recommendationHref("skin", base)}
+        active={goal === "skin"}
+        onClick={closeMenu}
+      >
         <Droplet size={20} aria-hidden="true" />
         Уход за кожей
       </NavItem>
-      <NavItem to={recommendationHref("hair")} onClick={closeMenu}>
+      <NavItem
+        to={recommendationHref("hair", base)}
+        active={goal === "hair"}
+        onClick={closeMenu}
+      >
         <Scissors size={20} aria-hidden="true" />
         Стрижка
       </NavItem>
-      <NavItem to={recommendationHref("style")} onClick={closeMenu}>
+      <NavItem
+        to={recommendationHref("style", base)}
+        active={goal === "style"}
+        onClick={closeMenu}
+      >
         <Shirt size={20} aria-hidden="true" />
         Гардероб
       </NavItem>
-      <NavItem to={recommendationHref("habits")} onClick={closeMenu}>
+      <NavItem
+        to={recommendationHref("habits", base)}
+        active={goal === "habits"}
+        onClick={closeMenu}
+      >
         <CircleCheck size={20} aria-hidden="true" />
         Привычки
       </NavItem>

@@ -46,5 +46,5 @@ export const demoHomePlan: HomePlan = {
   fullPlan: { status: "preview" },
 };
 
-export const recommendationHref = (goal: GoalId) =>
-  `/plan?goal=${goal}#${goal}-recommendation`;
+export const recommendationHref = (goal: GoalId, base = "/plan") =>
+  `${base}?goal=${goal}#${goal}-recommendation`;

@@ -6,7 +6,7 @@ MIGRATIONS := $(API_DIR)/migrations
 
 .PHONY: up down logs psql run build test test-db test-integration lint migrate-up migrate-down migrate-new
 
-up:            ## start postgres + minio
+up:            ## start API + PostgreSQL
 	docker compose up -d
 down:          ## stop infrastructure
 	docker compose down

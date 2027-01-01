@@ -1,9 +1,9 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 
 for (const width of [320, 390, 768, 1024, 1440]) {
   test(`home composition and photos ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/plan");
+    await page.goto("/demo");
     await page.evaluate(() => document.fonts.ready);
     await expect(
       page.getByRole("heading", { name: "Привет!", exact: true }),
@@ -68,7 +68,7 @@ test("mobile navigation closes on Escape, returns focus and opens real chapters"
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto("/plan");
+  await page.goto("/demo");
   const menu = page.getByRole("button", { name: "Открыть меню" });
   await menu.click();
   await expect(
@@ -100,7 +100,7 @@ test("overview cards and next step keep all free recommendations reachable", asy
     ["Гардероб", "style"],
     ["Привычки", "habits"],
   ]) {
-    await page.goto("/plan");
+    await page.goto("/demo");
     await page
       .locator(".home-recommendation")
       .filter({ has: page.getByRole("heading", { name: title }) })
@@ -110,7 +110,7 @@ test("overview cards and next step keep all free recommendations reachable", asy
     );
     await expect(page.locator(`#${id}-recommendation`)).toBeInViewport();
   }
-  await page.goto("/plan");
+  await page.goto("/demo");
   await page.getByRole("link", { name: "Открыть уход", exact: true }).click();
   await expect(page).toHaveURL(/goal=skin#skin-recommendation$/);
 });
@@ -118,7 +118,7 @@ test("overview cards and next step keep all free recommendations reachable", asy
 test("full plan dialog leaves free content available and returns keyboard focus", async ({
   page,
 }) => {
-  await page.goto("/plan");
+  await page.goto("/demo");
   const cta = page.getByRole("button", {
     name: "Открыть полный план",
     exact: true,
@@ -171,13 +171,13 @@ test("empty and error states call the supplied operation handlers", async ({
 
 test("unavailable photos retain card geometry and links", async ({ page }) => {
   await page.route("**/images/**", (route) => route.abort());
-  await page.goto("/plan");
+  await page.goto("/demo");
   await expect(
     page.locator(".home-recommendation .image-fallback"),
   ).toHaveCount(4);
   await expect(page.locator(".home-recommendation").first()).toHaveAttribute(
     "href",
-    "/plan?goal=skin#skin-recommendation",
+    "/demo?goal=skin#skin-recommendation",
   );
   expect(
     await page.evaluate(
@@ -189,7 +189,7 @@ test("unavailable photos retain card geometry and links", async ({ page }) => {
 test("skip link keeps the overview and focuses its content", async ({
   page,
 }) => {
-  await page.goto("/plan");
+  await page.goto("/demo");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "К содержимому" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -213,7 +213,7 @@ for (const width of [320, 1440]) {
       await imagesReady;
       await route.continue();
     });
-    await page.goto("/plan", { waitUntil: "domcontentloaded" });
+    await page.goto("/demo", { waitUntil: "domcontentloaded" });
     await page.evaluate(() => document.fonts.ready);
     const geometry = () =>
       page

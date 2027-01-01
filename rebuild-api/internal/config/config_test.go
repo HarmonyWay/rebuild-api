@@ -10,17 +10,18 @@ import (
 func setValidEnv(t *testing.T) {
 	t.Helper()
 	for k, v := range map[string]string{
-		"APP_ENV":          EnvDevelopment,
-		"HTTP_ADDR":        "",
-		"WEB_APP_URL":      "http://localhost:5173",
-		"DATABASE_URL":     "postgres://localhost/test",
-		"JWT_SECRET":       "0123456789abcdef0123456789abcdef",
-		"TRUST_PROXY":      "",
-		"LOG_LEVEL":        "",
-		"LLM_API_KEY":      "key",
-		"LLM_MODEL":        "kimi-test",
-		"PLAN_WORKERS":     "",
-		"PLAN_DAILY_LIMIT": "",
+		"APP_ENV":                 EnvDevelopment,
+		"HTTP_ADDR":               "",
+		"WEB_APP_URL":             "http://localhost:5173",
+		"DATABASE_URL":            "postgres://localhost/test",
+		"JWT_SECRET":              "0123456789abcdef0123456789abcdef",
+		"TRUST_PROXY":             "",
+		"LOG_LEVEL":               "",
+		"LLM_API_KEY":             "key",
+		"LLM_MODEL":               "kimi-test",
+		"PLAN_WORKERS":            "",
+		"PLAN_GENERATION_ENABLED": "",
+		"PLAN_DAILY_LIMIT":        "",
 	} {
 		t.Setenv(k, v)
 	}
@@ -47,6 +48,25 @@ func TestLoadJWTSecret(t *testing.T) {
 				t.Fatalf("loadFromEnv() error = %v, wantErr %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestGenerationCanBeDisabledWithoutLLMCredentials(t *testing.T) {
+	setValidEnv(t)
+	t.Setenv("PLAN_GENERATION_ENABLED", "false")
+	t.Setenv("LLM_API_KEY", "")
+	t.Setenv("LLM_MODEL", "")
+	cfg, err := loadFromEnv()
+	if err != nil || cfg.Plans.Enabled {
+		t.Fatalf("disabled generation: enabled=%v, error=%v", cfg.Plans.Enabled, err)
+	}
+	t.Setenv("PLAN_GENERATION_ENABLED", "true")
+	if _, err := loadFromEnv(); err == nil {
+		t.Fatal("enabled generation must validate LLM credentials")
+	}
+	t.Setenv("PLAN_GENERATION_ENABLED", "invalid")
+	if _, err := loadFromEnv(); err == nil {
+		t.Fatal("invalid flag must be rejected")
 	}
 }
 

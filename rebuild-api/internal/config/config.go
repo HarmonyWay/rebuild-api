@@ -38,6 +38,7 @@ type Config struct {
 
 // PlansConfig controls plan generation.
 type PlansConfig struct {
+	Enabled bool
 	// Workers is how many plans are generated at once.
 	Workers int
 	// DailyLimit is how many plans one user may generate in 24 hours.
@@ -110,9 +111,20 @@ func loadFromEnv() (Config, error) {
 		errs = append(errs, fmt.Errorf("LOG_LEVEL must be debug, info, warn or error, got %q", c.LogLevel))
 	}
 
-	var llmErrs []error
-	c.LLM, llmErrs = loadLLM()
-	errs = append(errs, llmErrs...)
+	c.Plans.Enabled = true
+	if v := os.Getenv("PLAN_GENERATION_ENABLED"); v != "" {
+		enabled, err := strconv.ParseBool(v)
+		if err != nil {
+			errs = append(errs, errors.New("PLAN_GENERATION_ENABLED must be true or false"))
+		} else {
+			c.Plans.Enabled = enabled
+		}
+	}
+	if c.Plans.Enabled {
+		var llmErrs []error
+		c.LLM, llmErrs = loadLLM()
+		errs = append(errs, llmErrs...)
+	}
 
 	var err error
 	if c.Plans.Workers, err = getInt("PLAN_WORKERS", 3); err != nil {
