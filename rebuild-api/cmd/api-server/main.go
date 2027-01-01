@@ -64,13 +64,18 @@ func run() error {
 		return err
 	}
 
-	llmClient := llm.NewOpenAICompatClient(cfg.LLM.BaseURL, cfg.LLM.APIKey, cfg.LLM.Model, cfg.LLM.Timeout)
-	generator := llm.NewPlanGenerator(llmClient, log, cfg.LLM.Model,
-		cfg.LLM.Temperature, cfg.LLM.MaxOutputTokens, cfg.LLM.MaxRetries)
 	planRepo := plans.NewRepository(pool)
 	answers := questionnaire.NewRepository(pool)
-	workers := jobs.NewPlanWorkers(planRepo, generator, log, cfg.Plans.Workers)
-	planService := plans.NewService(planRepo, answers, cfg.Plans.DailyLimit, workers.Wake)
+	var workers *jobs.PlanWorkers
+	var wake func()
+	if cfg.Plans.Enabled {
+		llmClient := llm.NewOpenAICompatClient(cfg.LLM.BaseURL, cfg.LLM.APIKey, cfg.LLM.Model, cfg.LLM.Timeout)
+		generator := llm.NewPlanGenerator(llmClient, log, cfg.LLM.Model,
+			cfg.LLM.Temperature, cfg.LLM.MaxOutputTokens, cfg.LLM.MaxRetries)
+		workers = jobs.NewPlanWorkers(planRepo, generator, log, cfg.Plans.Workers)
+		wake = workers.Wake
+	}
+	planService := plans.NewService(planRepo, answers, cfg.Plans.DailyLimit, wake)
 
 	// Workers stop after the HTTP server, so no plan is queued after they leave.
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
@@ -78,21 +83,24 @@ func run() error {
 	workersDone := make(chan struct{})
 	go func() {
 		defer close(workersDone)
-		workers.Run(workerCtx)
+		if cfg.Plans.Enabled {
+			workers.Run(workerCtx)
+		}
 	}()
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpserver.NewHandler(httpserver.Deps{
-			Log:           log,
-			Auth:          authService,
-			Questionnaire: answers,
-			Plans:         planService,
-			Checkins:      checkins.NewService(checkins.NewRepository(pool), planRepo, userRepo),
-			PingDB:        pool.Ping,
-			WebAppURL:     cfg.WebAppURL,
-			SecureCookies: !cfg.IsDevelopment(),
-			TrustProxy:    cfg.TrustProxy,
+			GenerationDisabled: !cfg.Plans.Enabled,
+			Log:                log,
+			Auth:               authService,
+			Questionnaire:      answers,
+			Plans:              planService,
+			Checkins:           checkins.NewService(checkins.NewRepository(pool), planRepo, userRepo),
+			PingDB:             pool.Ping,
+			WebAppURL:          cfg.WebAppURL,
+			SecureCookies:      !cfg.IsDevelopment(),
+			TrustProxy:         cfg.TrustProxy,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

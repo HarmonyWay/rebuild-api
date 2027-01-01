@@ -1,28 +1,101 @@
-# Rebuild Web
+﻿# Rebuild Web
 
-Adaptive Editorial Prime prototype. `/` is the Fashion + Cobalt interactive guest cover; `/plan` is a free example plan. Authentication fields do not send or store credentials. Checkout and backend integration are not connected.
+Рабочий локальный интерфейс Rebuild в стиле Digital Identity / Digital Lime.
+Регистрация и вход используют настоящий Go API и PostgreSQL. Демо доступно
+отдельно: демонстрационные рекомендации не подмешиваются в личный кабинет.
 
-## Development
+## Запуск
 
-Use Node 24 and npm. From this directory:
+Из корня репозитория:
 
-- `npm ci` installs locked dependencies.
-- `npm run dev` starts the local Vite server.
-- `npm run build` checks TypeScript and creates `dist`.
-- `npm run lint` runs ESLint accessibility/hooks checks and TypeScript.
-- `npm run format:check` checks formatting.
-- `npm run test:e2e` runs Playwright. First run: `npx playwright install chromium`.
+```powershell
+Copy-Item .env.example .env
+# Укажите случайный JWT_SECRET длиной не менее 32 символов в .env.
+docker compose up -d --build
+cd rebuild-web
+npm ci
+npm run dev
+```
 
-Production hosting must fall back to index.html for client routes, including /plan.
+Откройте http://127.0.0.1:5173. Vite проксирует `/api` на локальный API
+http://127.0.0.1:8080. PostgreSQL доступен на localhost:5434; данные хранятся
+в Docker volume. Миграции применяются API автоматически при старте.
+`.env` и реальные ключи не добавляются в Git.
 
-## Structure and behaviour
+`PLAN_GENERATION_ENABLED=false` позволяет запустить авторизацию без ключа LLM.
+Фоновые workers не запускаются, POST `/plans/generate` возвращает
+503 `generation_unavailable`; чтение существующего плана остаётся доступным.
+Для генерации необходимо включить флаг и заполнить настройки LLM. Анкета,
+генерация из интерфейса и оплата не входят в этот этап.
 
-`src/Landing.tsx` contains the guest form and decorative CSS collage. `src/features/plan` contains plan components and mock data; `src/EditorialImage.tsx` handles unavailable images. Colours and typography live in the global CSS tokens. Image originals are in ../ui; local WebP derivatives are in public/images. Regenerate with `node prepare-images.mjs`.
+Если proxy.golang.org недоступен из Docker, можно явно выбрать Go module proxy:
 
-`/plan?state=loading`, `empty`, or `error` previews UI states. Ready is the default. The four photo buttons assemble once using CSS. Selection reveals an example and links to /plan?goal=skin|hair|style|habits. Reduced motion disables movement. Login lives in a demo dialog.
+```powershell
+$env:GOPROXY='https://goproxy.io,direct'
+docker compose up -d --build
+```
 
-Playwright covers form validation, navigation, dialog focus, mobile menu, mock states, reduced motion, overflow and header alignment. Screenshots are saved to artifacts at 320, 390, 768, 1440 and 1920 px. They are local review artifacts, not committed baselines.
+## Маршруты и сессия
 
-Tooling uses TypeScript 6 and ESLint 9 for compatibility with the current accessibility and TypeScript parser plugins.
+- `/` направляет на `/login` или `/plan` в зависимости от сессии.
+- `/login` и `/register` — отдельные адаптивные формы.
+- `/plan` — защищённый кабинет с GET `/plans/current` и состояниями loading,
+  empty, error и ready. После регистрации план отсутствует; интерфейс сообщает
+  об этом и предлагает открыть пример.
+- `/demo` — публичный пример с явно обозначенными демонстрационными данными.
+- `?goal=skin|hair|style|habits#<goal>-recommendation` открывает раздел;
+  `?view=details#chapters` — все разделы в том же Bento-интерфейсе.
 
-The current palette is white, cool grey, graphite and cobalt. The plan uses full-width alternating editorial spreads with one recommendation section per chapter. Each mock chapter defines explanation, three steps and today action.
+При старте GET `/me` восстанавливает сессию. Только 401 считается отсутствием
+авторизации; ошибки сети/сервера показывают повторную попытку. Вход и регистрация
+отправляют email, пароль и часовой пояс браузера; подтверждение пароля проверяется
+только на клиенте. Запросы используют `credentials: include`, токен хранится
+в HttpOnly-cookie, пароли и токены не сохраняются в localStorage.
+Возврат после входа разрешён только на внутренний `/plan`. Выход очищает клиентское
+состояние после успешного ответа API; при ошибке аккаунт остаётся открыт и можно
+повторить запрос.
+
+Manrope и Unbounded загружаются локально через Fontsource Variable; пакет Manrope
+включает кириллицу. Семантические цвета — `src/colors.css`, геометрия —
+`src/geometry.css`, базовые стили и типографика — `src/base.css`. `BrandLogo` и
+`RebuildLoader` переиспользуются. Существующий переключатель темы сохранён.
+Старые Landing, AuthDialog, PlanPage и журнальные таблицы стилей удалены.
+Локальные фотографии и данные примера сохранены.
+
+## Проверки
+
+```powershell
+npm run build
+npm run lint
+npm run format:check
+npm run test:e2e
+```
+
+Первый запуск Playwright: `npx playwright install chromium`.
+Обычные браузерные тесты используют подмену API для ошибок и состояний;
+проверки адаптивности, контраста, навигации и loader остаются независимыми от LLM.
+Снимки экранов находятся в `artifacts/` и не входят в коммит.
+
+Сквозные тесты с настоящим API запускаются отдельно. Из корня сначала соберите
+основной образ, затем запустите временный стенд:
+
+```powershell
+docker compose up -d --build
+docker compose -f docker-compose.test.yml up -d --wait
+cd rebuild-web
+$env:REBUILD_AUTH_LIVE='1'
+npm run test:e2e
+Remove-Item Env:REBUILD_AUTH_LIVE
+cd ..
+docker compose -f docker-compose.test.yml down
+```
+
+Тестовый стенд использует API :8081 и отдельную PostgreSQL в tmpfs с базой
+`rebuild_auth_test`. Рабочий volume не затрагивается. Vite для теста работает
+на :5174; проверяются регистрация, обновление страницы, cookie, выход,
+отказ при неверном пароле, повторный вход и переход между кабинетом и демо.
+Тестовые учётные записи исчезают вместе с временным контейнером PostgreSQL.
+
+Для production-хостинга нужен fallback на index.html для клиентских маршрутов
+и проксирование `/api` на API. В production API требует Secure-cookie и HTTPS.
+Сценарий короткого показа описан в `../docs/local-demo.md`.

@@ -1,189 +1,200 @@
-import { test, expect } from "@playwright/test";
-for (const width of [390, 1440])
-  for (const path of ["/", "/plan"])
-    test(`dialog is centered ${width} ${path}`, async ({ page }) => {
+﻿import { test, expect, type Page } from "@playwright/test";
+const user = {
+  id: "test-user",
+  email: "reader@example.com",
+  timezone: "UTC",
+  created_at: "2027-01-01",
+};
+async function anonymous(page: Page) {
+  await page.route("**/api/v1/me", (route) =>
+    route.fulfill({ status: 401, json: { error: "unauthorized" } }),
+  );
+}
+for (const width of [320, 390, 768, 1440]) {
+  for (const path of ["/login", "/register"]) {
+    test(`auth layout ${width} ${path}`, async ({ page }) => {
+      await anonymous(page);
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
-      await page
-        .getByRole("button", {
-          name: path === "/" ? "Войти" : "Открыть полный план",
-          exact: true,
-        })
-        .click();
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toBeVisible();
-      await expect
-        .poll(async () => {
-          const box = await dialog.boundingBox();
-          if (!box) return Infinity;
-          return Math.max(
-            Math.abs(box.x + box.width / 2 - width / 2),
-            Math.abs(box.y + box.height / 2 - 450),
-          );
-        })
-        .toBeLessThanOrEqual(1);
-    });
-
-test("page navigation resets scroll and recommendation links keep their target", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "Посмотреть весь пример →" }).click();
-  await expect(page).toHaveURL(/\/plan$/);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await page.locator("footer .logo").click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await page.getByRole("button", { name: /Стрижка/ }).click();
-  await page.getByRole("link", { name: /Посмотреть пример плана/ }).click();
-  await expect(page).toHaveURL(/#hair-recommendation$/);
-  await expect
-    .poll(async () => {
-      const box = await page.locator("#hair-recommendation").boundingBox();
-      return box ? Math.abs(box.y) : Infinity;
-    })
-    .toBeLessThan(100);
-});
-
-for (const width of [320, 390, 768, 1440, 1920])
-  for (const path of ["/", "/plan"])
-    test(`layout ${width} ${path}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        path === "/login" ? "С возвращением." : "Создать аккаунт",
+      );
       await page.evaluate(() => document.fonts.ready);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBeTruthy();
-      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(page.locator("#email")).toHaveAttribute(
+        "autocomplete",
+        "email",
+      );
+      await expect(page.locator("#password")).toHaveAttribute(
+        "type",
+        "password",
+      );
       await page
-        .locator("img")
-        .evaluateAll((images) =>
-          images.forEach((img) => (img.loading = "eager")),
-        );
-      await expect
-        .poll(() =>
-          page
-            .locator("img")
-            .evaluateAll((images) => images.every((img) => img.complete)),
-        )
-        .toBeTruthy();
+        .getByRole("button", { name: "Показать пароль", exact: true })
+        .click();
+      await expect(page.locator("#password")).toHaveAttribute("type", "text");
       await page.screenshot({
-        path: `artifacts/${path === "/" ? "landing" : "plan"}-${width}.png`,
+        path: `artifacts/auth-${path.slice(1)}-${width}.png`,
         fullPage: true,
       });
     });
-test("all goals lead to the selected recommendation and support history", async ({
+  }
+}
+test("protected deep link survives switch to registration and login", async ({
   page,
 }) => {
-  for (const [name, id] of [
-    ["Уход за кожей", "skin"],
-    ["Стрижка", "hair"],
-    ["Гардероб", "style"],
-    ["Привычки", "habits"],
-  ]) {
-    await page.goto("/");
-    await page.getByRole("button", { name: new RegExp(name) }).click();
-    await expect(
-      page.getByRole("button", { name: new RegExp(name) }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("link", { name: /Посмотреть пример плана/ }).click();
-    await expect(page).toHaveURL(new RegExp("goal=" + id));
-    await expect(page.locator(".selected-goal")).toHaveAttribute(
-      "id",
-      id + "-recommendation",
-    );
-    await page.goBack();
-    await expect(page.locator(".goal-cover")).toBeVisible();
-    await page.goForward();
-    await expect(page.locator(".selected-goal")).toBeVisible();
-  }
-});
-test("auth is a demo dialog with focus return", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Войти", exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByLabel("Электронная почта").fill("reader@example.com");
-  await page.getByLabel("Пароль", { exact: true }).fill("password123");
-  await page.getByRole("button", { name: "Продолжить" }).click();
-  await expect(page.getByRole("status")).toContainText("не отправлены");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).not.toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Войти", exact: true }),
-  ).toBeFocused();
-});
-test("animation settles and reduced motion disables it", async ({ page }) => {
-  await page.goto("/");
-  await expect
-    .poll(() =>
-      page
-        .locator(".goal-photo")
-        .evaluateAll((ns) =>
-          ns.every((n) =>
-            n.getAnimations().every((a) => a.playState === "finished"),
-          ),
-        ),
-    )
-    .toBeTruthy();
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.locator(".goal-photo").first()).toHaveCSS(
-    "animation-name",
-    "none",
+  await anonymous(page);
+  await page.route("**/api/v1/auth/register", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      email: user.email,
+      password: "Password123",
+      timezone: expect.any(String),
+    });
+    await route.fulfill({ status: 201, json: user });
+  });
+  await page.route("**/api/v1/plans/current", (route) =>
+    route.fulfill({ status: 404, json: { error: "plan_not_found" } }),
   );
-});
-test("keyboard selection and unknown goals", async ({ page }) => {
-  await page.goto("/");
-  const button = page.getByRole("button", { name: /Стрижка/ });
-  await button.focus();
-  await page.keyboard.press("Enter");
-  await expect(button).toHaveAttribute("aria-pressed", "true");
-  await page.goto("/plan?goal=unknown");
-  await expect(page.locator(".selected-goal")).toHaveCount(0);
-});
-
-test("theme persists across navigation and reload", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Включить тёмную тему" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/plan?goal=hair#hair-recommendation");
+  await expect(page).toHaveURL(/\/login\?returnTo=/);
   await page
-    .getByRole("link", { name: "Пример плана", exact: false })
-    .first()
+    .getByRole("link", { name: "Зарегистрироваться", exact: true })
     .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Создать аккаунт",
+  );
+  await page.getByLabel("Электронная почта").fill(user.email);
+  await page.locator("#password").fill("Password123");
+  await page.locator("#confirm").fill("Password123");
+  await page
+    .getByRole("button", { name: "Создать аккаунт", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/plan\?goal=hair#hair-recommendation$/);
   await expect(
-    page.getByRole("button", { name: "Включить светлую тему" }),
+    page.getByRole("heading", { name: "Плана пока нет" }),
+  ).toBeVisible();
+  await expect(page.locator(".home-recommendation")).toHaveCount(0);
+});
+test("confirmation mismatch never sends a registration request", async ({
+  page,
+}) => {
+  await anonymous(page);
+  let submissions = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/auth/register")) submissions++;
+  });
+  await page.goto("/register");
+  await page.getByLabel("Электронная почта").fill(user.email);
+  await page.locator("#password").fill("Password123");
+  await page.locator("#confirm").fill("Different123");
+  await page
+    .getByRole("button", { name: "Создать аккаунт", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toHaveText("Пароли не совпадают.");
+  expect(submissions).toBe(0);
+});
+test("failed login shows API error and retry works without external redirect", async ({
+  page,
+}) => {
+  await anonymous(page);
+  let attempt = 0;
+  await page.route("**/api/v1/auth/login", (route) =>
+    route.fulfill(
+      ++attempt === 1
+        ? { status: 401, json: { error: "invalid_credentials" } }
+        : { json: user },
+    ),
+  );
+  await page.route("**/api/v1/plans/current", (route) =>
+    route.fulfill({ status: 404, json: { error: "plan_not_found" } }),
+  );
+  await page.goto("/login?returnTo=https://example.com");
+  await page.getByLabel("Электронная почта").fill(user.email);
+  await page.locator("#password").fill("Password123");
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Неверный email или пароль.",
+  );
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/plan$/);
+});
+test("session bootstrap failures remain recoverable and do not masquerade as logout", async ({
+  page,
+}) => {
+  let healthy = false;
+  await page.route("**/api/v1/me", (route) =>
+    route.fulfill(
+      healthy
+        ? { json: user }
+        : { status: 503, json: { error: "internal_error" } },
+    ),
+  );
+  await page.route("**/api/v1/plans/current", (route) =>
+    route.fulfill({ status: 404, json: { error: "plan_not_found" } }),
+  );
+  await page.goto("/plan");
+  await expect(
+    page.getByRole("heading", { name: "Не удалось проверить сессию" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/plan$/);
+  healthy = true;
+  await page.getByRole("button", { name: "Повторить попытку" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Плана пока нет" }),
   ).toBeVisible();
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Включить светлую тему" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(
+    page.getByRole("heading", { name: "Плана пока нет" }),
+  ).toBeVisible();
 });
-for (const width of [320, 390, 768, 1440, 1920])
-  for (const path of ["/", "/plan"])
-    test(`dark layout ${width} ${path}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.addInitScript(() =>
-        localStorage.setItem("rebuild-theme", "dark"),
-      );
-      await page.goto(path);
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.evaluate(() => document.fonts.ready);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBeTruthy();
-      await page
-        .locator("img")
-        .evaluateAll((ns) => ns.forEach((n) => (n.loading = "eager")));
-      await expect
-        .poll(() =>
-          page.locator("img").evaluateAll((ns) => ns.every((n) => n.complete)),
-        )
-        .toBeTruthy();
-      await page.screenshot({
-        path: `artifacts/dark-${path === "/" ? "landing" : "plan"}-${width}.png`,
-        fullPage: true,
-      });
-    });
+test("logout failure keeps account visible; successful logout clears it", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: user }));
+  await page.route("**/api/v1/plans/current", (route) =>
+    route.fulfill({ status: 404, json: { error: "plan_not_found" } }),
+  );
+  let attempts = 0;
+  await page.route("**/api/v1/auth/logout", (route) =>
+    route.fulfill(
+      ++attempts === 1
+        ? { status: 500, json: { error: "internal_error" } }
+        : { status: 204 },
+    ),
+  );
+  await page.goto("/plan");
+  await page
+    .locator(".app-shell__sidebar")
+    .getByRole("button", { name: "Профиль", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Выйти из аккаунта" }).click();
+  await expect(page.getByRole("dialog")).toContainText(user.email);
+  await expect(page.getByRole("alert")).not.toBeEmpty();
+  await page.getByRole("button", { name: "Выйти из аккаунта" }).click();
+  await expect(page).toHaveURL(/\/login(?:\?returnTo=.*)?$/);
+});
+test("real plan content is rendered without demo details", async ({ page }) => {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: user }));
+  await page.route("**/api/v1/plans/current", (route) =>
+    route.fulfill({
+      json: {
+        status: "ready",
+        content: {
+          summary: "Индивидуальный фокус",
+          haircut: { teaser: "Моя стрижка" },
+          skincare: { teaser: "Мой уход" },
+          wardrobe: { teaser: "Мой гардероб" },
+        },
+      },
+    }),
+  );
+  await page.goto("/plan");
+  await expect(page.getByText("Индивидуальный фокус")).toBeVisible();
+  await page.getByRole("link", { name: "Открыть уход", exact: true }).click();
+  await expect(page.locator(".plan-detail")).toContainText("Мой уход");
+  await expect(page.locator(".plan-detail ol")).toHaveCount(0);
+});
